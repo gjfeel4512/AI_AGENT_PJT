@@ -1,0 +1,15 @@
+# 예전에 쓰던 빈 저장소 잔재 (삭제 예정, 그 전까지 실수로 커밋되지 않도록 제외)
+AI_AGENT_PJT/
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+!terraform.tfvars.example
+.terraform.lock.hcl
+
+# OS / 에디터
+.DS_Store
+Thumbs.db
+.vscode/
