@@ -13,3 +13,10 @@ AI_AGENT_PJT/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# 환경 변수 (비밀번호, DART_API_KEY 등 비밀 값 포함 — 절대 커밋 금지)
+.env
+
+# Python
+__pycache__/
+*.pyc
