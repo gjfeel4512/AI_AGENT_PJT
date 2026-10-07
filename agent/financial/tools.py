@@ -1,0 +1,218 @@
+"""재무 Agent가 호출하는 도구 3개: 기업 검색 / 재무제표 조회 / 재무비율 계산.
+
+각 도구는 항상 dict를 돌려준다. 실패해도 예외를 던지지 않고 {"error": ..., "hint": ...}를 돌려줘서,
+Agent가 오류를 읽고 스스로 다시 시도(예: 이전 연도로 재조회)할 수 있게 한다.
+"""
+from __future__ import annotations
+
+import logging
+from typing import Optional
+
+import requests
+
+from agent.financial.dart_financials import (
+    FS_CONSOLIDATED,
+    FS_SEPARATE,
+    FinancialClient,
+    NoDataError,
+)
+from agent.financial.ratios import RATIOS, compute_ratio
+from pipeline.config.pilot_companies import PILOT_COMPANIES
+from pipeline.dart_client import DartApiError
+
+logger = logging.getLogger(__name__)
+
+DART_VIEWER = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept_no}"
+_FS_LABEL = {FS_CONSOLIDATED: "연결", FS_SEPARATE: "별도"}
+_FS_INPUT = {"consolidated": FS_CONSOLIDATED, "separate": FS_SEPARATE}
+_SECTOR_BY_STOCK = {c["stock_code"]: c["sector"] for c in PILOT_COMPANIES}
+
+TOOLS: list[dict] = [
+    {
+        "name": "search_company",
+        "description": (
+            "상장사를 회사명 또는 6자리 종목코드로 검색한다. 회사명이 애매하거나 "
+            "다른 도구가 후보를 돌려줬을 때 정확한 회사를 확인하는 용도."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"query": {"type": "string", "description": "회사명 또는 종목코드. 예: 삼성전자, 005930"}},
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "get_financial_statements",
+        "description": (
+            "사업보고서 기준 주요 재무계정(매출액, 영업이익, 당기순이익, 자산·부채·자본총계, 유동자산·유동부채)을 "
+            "조회한다. bsns_year를 기준으로 당기·전기·전전기 3개년 값이 함께 온다. 금액 단위는 원."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "company": {"type": "string", "description": "회사명 또는 종목코드"},
+                "bsns_year": {"type": "integer", "description": "사업연도(가장 최근 연도). 예: 2024"},
+                "fs_type": {"type": "string", "enum": ["consolidated", "separate"], "description": "기본값 consolidated(연결)"},
+            },
+            "required": ["company", "bsns_year"],
+        },
+    },
+    {
+        "name": "calc_financial_ratio",
+        "description": (
+            "재무비율을 3개년치 계산한다. 숫자 계산은 직접 하지 말고 반드시 이 도구를 쓴다. "
+            "지원 비율: " + ", ".join(f"{k}({v[0]})" for k, v in RATIOS.items()) + ". "
+            "파일럿 종목(IT·제조·금융, pipeline.config.pilot_companies)에 속한 회사면 같은 업종 "
+            "다른 회사들의 bsns_year 기준 평균도 sector_avg_pct로 같이 돌려준다."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "company": {"type": "string", "description": "회사명 또는 종목코드"},
+                "ratio_type": {"type": "string", "enum": list(RATIOS)},
+                "bsns_year": {"type": "integer", "description": "사업연도(가장 최근 연도). 3개년이 함께 계산된다."},
+                "fs_type": {"type": "string", "enum": ["consolidated", "separate"], "description": "기본값 consolidated(연결)"},
+            },
+            "required": ["company", "ratio_type", "bsns_year"],
+        },
+    },
+]
+
+
+def _resolve_company(client: FinancialClient, company: str):
+    """기업 하나로 확정하고, 못 하면 (None, 오류 dict)를 돌려준다."""
+    candidates = client.find_company(company)
+    if not candidates:
+        return None, {
+            "error": f"'{company}'에 해당하는 상장사를 찾지 못했습니다.",
+            "hint": "정확한 회사명이나 6자리 종목코드로 다시 시도하거나 search_company를 쓰세요.",
+        }
+    if len(candidates) > 1:
+        return None, {
+            "error": f"'{company}'에 해당하는 상장사가 여러 곳입니다.",
+            "candidates": [{"corp_name": c.corp_name, "stock_code": c.stock_code} for c in candidates],
+            "hint": "종목코드로 다시 호출하세요. 사용자 의도가 불분명하면 사용자에게 물어보세요.",
+        }
+    return candidates[0], None
+
+
+def _source(rcept_no: Optional[str]) -> dict:
+    return {
+        "report": "사업보고서",
+        "rcept_no": rcept_no,
+        "url": DART_VIEWER.format(rcept_no=rcept_no) if rcept_no else None,
+    }
+
+
+def _fetch(client: FinancialClient, company: str, bsns_year: int, fs_type: str):
+    corp, error = _resolve_company(client, company)
+    if error:
+        return None, None, error
+    fs_div = _FS_INPUT.get(fs_type or "consolidated", FS_CONSOLIDATED)
+    try:
+        data = client.fetch_key_accounts(corp.corp_code, int(bsns_year), fs_div)
+    except NoDataError as exc:
+        return None, None, {
+            "error": str(exc),
+            "hint": f"아직 공시 전이거나 해당 연도 보고서가 없을 수 있습니다. bsns_year를 {int(bsns_year) - 1}로 바꿔 다시 시도하세요.",
+        }
+    return corp, data, None
+
+
+def search_company(client: FinancialClient, query: str) -> dict:
+    candidates = client.find_company(query)
+    return {
+        "query": query,
+        "candidates": [
+            {"corp_name": c.corp_name, "stock_code": c.stock_code, "corp_code": c.corp_code} for c in candidates
+        ],
+    }
+
+
+def get_financial_statements(client: FinancialClient, company: str, bsns_year: int, fs_type: str = "consolidated") -> dict:
+    corp, data, error = _fetch(client, company, bsns_year, fs_type)
+    if error:
+        return error
+    return {
+        "company": corp.corp_name,
+        "stock_code": corp.stock_code,
+        "fs_type": _FS_LABEL[data["fs_div"]],
+        "unit": "원",
+        "years": data["years"],
+        "source": _source(data["rcept_no"]),
+    }
+
+
+def _sector_average_pct(
+    client: FinancialClient, sector: str, exclude_stock_code: str, ratio_type: str, bsns_year: int, fs_type: str
+) -> Optional[dict]:
+    """같은 업종의 다른 파일럿 종목들로 bsns_year 기준 비율 평균을 낸다. 조회가 실패한 회사는 그냥 건너뛴다
+    (업종 평균은 참고용 보강 정보라, 메인 조회처럼 재시도 힌트를 줄 필요는 없다)."""
+    values = []
+    for peer in PILOT_COMPANIES:
+        if peer["sector"] != sector or peer["stock_code"] == exclude_stock_code:
+            continue
+        _, data, error = _fetch(client, peer["stock_code"], bsns_year, fs_type)
+        if error:
+            continue
+        accounts = data["years"].get(str(bsns_year))
+        if not accounts:
+            continue
+        value_pct = compute_ratio(ratio_type, accounts)["value_pct"]
+        if value_pct is not None:
+            values.append(value_pct)
+    if not values:
+        return None
+    return {"value_pct": round(sum(values) / len(values), 2), "sample_size": len(values)}
+
+
+def calc_financial_ratio(
+    client: FinancialClient, company: str, ratio_type: str, bsns_year: int, fs_type: str = "consolidated"
+) -> dict:
+    if ratio_type not in RATIOS:
+        return {"error": f"지원하지 않는 비율입니다: {ratio_type}", "hint": f"지원: {', '.join(RATIOS)}"}
+    corp, data, error = _fetch(client, company, bsns_year, fs_type)
+    if error:
+        return error
+    results = []
+    for year in sorted(data["years"]):
+        item = compute_ratio(ratio_type, data["years"][year])
+        results.append({"year": year, **{k: item[k] for k in ("value_pct", "inputs") if k in item}, **({"note": item["note"]} if "note" in item else {})})
+    sample = compute_ratio(ratio_type, next(iter(data["years"].values())))
+    out = {
+        "company": corp.corp_name,
+        "stock_code": corp.stock_code,
+        "ratio": sample["ratio"],
+        "formula": sample["formula"],
+        "fs_type": _FS_LABEL[data["fs_div"]],
+        "unit_of_inputs": "원",
+        "results": results,
+        "source": _source(data["rcept_no"]),
+    }
+    sector = _SECTOR_BY_STOCK.get(corp.stock_code)
+    if sector:
+        avg = _sector_average_pct(client, sector, corp.stock_code, ratio_type, bsns_year, fs_type)
+        if avg:
+            out["sector"] = sector
+            out["sector_avg_pct"] = avg["value_pct"]
+            out["sector_sample_size"] = avg["sample_size"]
+    return out
+
+
+def run_tool(client: FinancialClient, name: str, args: dict) -> dict:
+    """도구 이름과 인자를 받아 실행한다. 모든 실패는 error dict로 바꿔서 돌려준다."""
+    try:
+        if name == "search_company":
+            return search_company(client, args["query"])
+        if name == "get_financial_statements":
+            return get_financial_statements(client, args["company"], args["bsns_year"], args.get("fs_type", "consolidated"))
+        if name == "calc_financial_ratio":
+            return calc_financial_ratio(
+                client, args["company"], args["ratio_type"], args["bsns_year"], args.get("fs_type", "consolidated")
+            )
+        return {"error": f"알 수 없는 도구입니다: {name}"}
+    except KeyError as exc:
+        return {"error": f"필수 인자가 빠졌습니다: {exc}"}
+    except DartApiError as exc:
+        return {"error": f"DART API 오류: {exc}"}
+    except requests.RequestException as exc:
+        return {"error": f"DART 연결 오류: {exc}", "hint": "잠시 후 다시 시도하세요."}

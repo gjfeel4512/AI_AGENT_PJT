@@ -1,0 +1,169 @@
+"""DART 주요계정 API 기반 재무 데이터 조회.
+
+- 기업명 -> corp_code 검색 (corpCode.xml을 내려받아 로컬에 캐시)
+- 사업보고서 기준 주요계정(fnlttSinglAcnt.json) 조회.
+  한 번 호출로 당기/전기/전전기 3개년 값이 함께 내려온다.
+
+공식 가이드: https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS003&apiId=2019016
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+from pathlib import Path
+from typing import Optional
+
+from pipeline.dart_client import STATUS_NO_DATA, STATUS_OK, CorpInfo, DartApiError, DartClient
+
+logger = logging.getLogger(__name__)
+
+REPRT_ANNUAL = "11011"  # 사업보고서
+FS_CONSOLIDATED = "CFS"  # 연결재무제표
+FS_SEPARATE = "OFS"  # 별도(개별)재무제표
+
+# 우리가 쓰는 내부 키 -> DART account_nm 후보 (공백 제거 후 비교)
+ACCOUNT_ALIASES: dict[str, list[str]] = {
+    "revenue": ["매출액", "수익(매출액)", "영업수익"],
+    "operating_income": ["영업이익", "영업이익(손실)"],
+    "net_income": ["당기순이익", "당기순이익(손실)", "연결당기순이익"],
+    "total_assets": ["자산총계"],
+    "total_liabilities": ["부채총계"],
+    "total_equity": ["자본총계"],
+    "current_assets": ["유동자산"],
+    "current_liabilities": ["유동부채"],
+}
+
+# DART에는 영문 약칭이 한글로 등록된 회사가 많다 (예: SK하이닉스 -> 에스케이하이닉스)
+_PREFIX_ALIASES = (("SK", "에스케이"), ("LG", "엘지"))
+
+
+class NoDataError(RuntimeError):
+    """해당 연도의 사업보고서 재무 데이터가 없을 때."""
+
+
+def parse_amount(raw) -> Optional[int]:
+    """DART 금액 문자열('1,234', '-', '(1,234)', '-1,234')을 정수(원)로 바꾼다. 값이 없으면 None."""
+    if raw is None:
+        return None
+    s = str(raw).strip().replace(",", "")
+    if s in ("", "-"):
+        return None
+    negative = s.startswith("(") and s.endswith(")")
+    s = s.strip("()")
+    try:
+        value = int(s)
+    except ValueError:
+        try:
+            value = int(float(s))
+        except ValueError:
+            return None
+    return -value if negative else value
+
+
+def _norm(text: str) -> str:
+    text = re.sub(r"\(주\)|주식회사", "", text or "")
+    return re.sub(r"\s+", "", text).lower()
+
+
+def _name_variants(query: str) -> list[str]:
+    variants = [query]
+    upper = query.upper()
+    for short, full in _PREFIX_ALIASES:
+        if upper.startswith(short):
+            variants.append(full + query[len(short):])
+        if query.startswith(full):
+            variants.append(short + query[len(full):])
+    return variants
+
+
+def parse_key_accounts(rows: list[dict], bsns_year: int, fs_div: str = FS_CONSOLIDATED) -> dict:
+    """fnlttSinglAcnt.json의 list를 {연도: {계정키: 금액}} 형태로 정리한다.
+
+    요청한 fs_div(연결/별도)가 없으면 반대쪽으로 대체하고, 실제로 쓴 값을 fs_div로 돌려준다.
+    """
+    chosen = [r for r in rows if r.get("fs_div") == fs_div]
+    used = fs_div
+    if not chosen:
+        used = FS_SEPARATE if fs_div == FS_CONSOLIDATED else FS_CONSOLIDATED
+        chosen = [r for r in rows if r.get("fs_div") == used]
+    if not chosen:
+        raise NoDataError(f"{bsns_year}년 사업보고서의 연결/별도 주요계정 데이터가 없습니다.")
+
+    year_columns = {
+        "thstrm_amount": bsns_year,
+        "frmtrm_amount": bsns_year - 1,
+        "bfefrmtrm_amount": bsns_year - 2,
+    }
+    years: dict[str, dict[str, Optional[int]]] = {str(y): {} for y in year_columns.values()}
+    for key, aliases in ACCOUNT_ALIASES.items():
+        alias_set = {_norm(a) for a in aliases}
+        row = next((r for r in chosen if _norm(r.get("account_nm", "")) in alias_set), None)
+        for column, year in year_columns.items():
+            years[str(year)][key] = parse_amount(row.get(column)) if row else None
+
+    return {"fs_div": used, "rcept_no": chosen[0].get("rcept_no"), "years": years}
+
+
+class FinancialClient(DartClient):
+    """DartClient에 기업명 검색과 재무 주요계정 조회를 더한 클라이언트."""
+
+    def __init__(self, api_key: Optional[str] = None, cache_dir: Optional[str] = None, timeout: int = 30):
+        super().__init__(api_key=api_key, timeout=timeout)
+        self.cache_dir = Path(cache_dir or os.environ.get("AGENT_CACHE_DIR", ".cache"))
+        self._corps: Optional[list[CorpInfo]] = None
+        self._accounts_cache: dict[tuple, dict] = {}
+
+    # --- 기업 검색 -------------------------------------------------------
+    def corp_index(self) -> list[CorpInfo]:
+        """상장사만 담은 기업 목록. 처음 한 번만 DART에서 받고 이후엔 로컬 캐시를 쓴다."""
+        if self._corps is not None:
+            return self._corps
+        cache_file = self.cache_dir / "corp_codes.json"
+        if cache_file.exists():
+            data = json.loads(cache_file.read_text(encoding="utf-8"))
+            self._corps = [CorpInfo(**item) for item in data]
+            return self._corps
+        listed = [c for c in self.fetch_corp_codes() if c.stock_code]
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(
+            json.dumps([c.__dict__ for c in listed], ensure_ascii=False), encoding="utf-8"
+        )
+        self._corps = listed
+        return listed
+
+    def find_company(self, query: str, limit: int = 5) -> list[CorpInfo]:
+        """회사명, 6자리 종목코드, 8자리 corp_code 중 무엇이든 받아서 후보를 돌려준다."""
+        q = (query or "").strip()
+        index = self.corp_index()
+        if re.fullmatch(r"\d{6}", q):
+            return [c for c in index if c.stock_code == q][:limit]
+        if re.fullmatch(r"\d{8}", q):
+            return [c for c in index if c.corp_code == q][:limit]
+        wanted = {_norm(v) for v in _name_variants(q)}
+        exact = [c for c in index if _norm(c.corp_name) in wanted]
+        if exact:
+            return exact[:limit]
+        return [c for c in index if any(w and w in _norm(c.corp_name) for w in wanted)][:limit]
+
+    # --- 재무 주요계정 ---------------------------------------------------
+    def fetch_key_accounts(self, corp_code: str, bsns_year: int, fs_div: str = FS_CONSOLIDATED) -> dict:
+        """사업보고서 기준 주요계정 3개년치를 조회한다 (같은 요청은 메모리에 캐시)."""
+        cache_key = (corp_code, bsns_year, fs_div)
+        if cache_key in self._accounts_cache:
+            return self._accounts_cache[cache_key]
+        data = self._get(
+            "fnlttSinglAcnt.json",
+            corp_code=corp_code,
+            bsns_year=str(bsns_year),
+            reprt_code=REPRT_ANNUAL,
+        ).json()
+        status = data.get("status")
+        if status == STATUS_NO_DATA:
+            raise NoDataError(f"{bsns_year}년 사업보고서 재무 데이터가 없습니다.")
+        if status != STATUS_OK:
+            raise DartApiError(f"DART API 오류 status={status} message={data.get('message')}")
+        result = parse_key_accounts(data.get("list", []), bsns_year, fs_div)
+        self._accounts_cache[cache_key] = result
+        return result

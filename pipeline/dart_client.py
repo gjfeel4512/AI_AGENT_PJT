@@ -1,0 +1,139 @@
+"""DART(전자공시시스템) Open API 클라이언트.
+
+공식 개발가이드: https://opendart.fss.or.kr/guide/main.do
+API 키는 https://opendart.fss.or.kr 에서 무료로 발급받아 DART_API_KEY 환경변수로 주입한다.
+
+이 모듈은 Airflow에 의존하지 않는 순수 파이썬이라, DAG 밖에서도
+(예: 로컬 테스트, 다른 워커) 그대로 재사용할 수 있다.
+"""
+from __future__ import annotations
+
+import io
+import logging
+import os
+import xml.etree.ElementTree as ET
+import zipfile
+from dataclasses import dataclass
+from typing import Optional
+
+import requests
+
+logger = logging.getLogger(__name__)
+
+BASE_URL = "https://opendart.fss.or.kr/api"
+
+# DART가 반환하는 status 코드 중 "정상적으로 빈 결과"인 경우.
+# (013 = 조회된 데이타가 없습니다 — 에러가 아니라 그냥 검색 결과가 0건이라는 뜻)
+STATUS_OK = "000"
+STATUS_NO_DATA = "013"
+
+
+class DartApiError(RuntimeError):
+    """DART API가 정상(000)도 빈결과(013)도 아닌 status를 반환했을 때 발생."""
+
+
+@dataclass
+class CorpInfo:
+    corp_code: str  # DART 내부 고유번호 (8자리) — 다른 API를 호출할 때 이 값을 씀
+    corp_name: str
+    stock_code: Optional[str]  # 비상장사면 None
+    modify_date: str
+
+
+@dataclass
+class Filing:
+    corp_code: str
+    corp_name: str
+    rcept_no: str  # 접수번호 (14자리) — 원문 다운로드 시 이 값을 씀
+    report_nm: str
+    rcept_dt: str  # YYYYMMDD
+    pblntf_ty: str
+
+
+class DartClient:
+    def __init__(self, api_key: Optional[str] = None, timeout: int = 30):
+        self.api_key = api_key or os.environ["DART_API_KEY"]
+        self.timeout = timeout
+        self._session = requests.Session()
+
+    def _get(self, path: str, **params) -> requests.Response:
+        query = {"crtfc_key": self.api_key}
+        query.update({k: v for k, v in params.items() if v is not None})
+        resp = self._session.get(f"{BASE_URL}/{path}", params=query, timeout=self.timeout)
+        resp.raise_for_status()
+        return resp
+
+    def fetch_corp_codes(self) -> list[CorpInfo]:
+        """전체 공시대상 회사의 고유번호 목록을 받아온다 (응답: ZIP 안에 XML 1개)."""
+        resp = self._get("corpCode.xml")
+        with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
+            xml_bytes = zf.read(zf.namelist()[0])
+        root = ET.fromstring(xml_bytes)
+
+        corps: list[CorpInfo] = []
+        for node in root.findall("list"):
+            stock_code = (node.findtext("stock_code", "") or "").strip() or None
+            corps.append(
+                CorpInfo(
+                    corp_code=(node.findtext("corp_code", "") or "").strip(),
+                    corp_name=(node.findtext("corp_name", "") or "").strip(),
+                    stock_code=stock_code,
+                    modify_date=(node.findtext("modify_date", "") or "").strip(),
+                )
+            )
+        logger.info("corpCode.xml: %d개 회사 로드", len(corps))
+        return corps
+
+    def search_filings(
+        self,
+        corp_code: str,
+        bgn_de: str,
+        end_de: str,
+        pblntf_ty: Optional[str] = None,
+        pblntf_detail_ty: Optional[str] = None,
+        page_count: int = 100,
+    ) -> list[Filing]:
+        """지정 기간 동안의 공시 목록을 조회한다 (여러 페이지면 자동으로 이어붙임)."""
+        filings: list[Filing] = []
+        page_no = 1
+        while True:
+            resp = self._get(
+                "list.json",
+                corp_code=corp_code,
+                bgn_de=bgn_de,
+                end_de=end_de,
+                pblntf_ty=pblntf_ty,
+                pblntf_detail_ty=pblntf_detail_ty,
+                page_no=page_no,
+                page_count=page_count,
+            )
+            data = resp.json()
+            status = data.get("status")
+            if status == STATUS_NO_DATA:
+                break
+            if status != STATUS_OK:
+                raise DartApiError(f"DART API 오류 status={status} message={data.get('message')}")
+
+            for item in data.get("list", []):
+                filings.append(
+                    Filing(
+                        corp_code=item["corp_code"],
+                        corp_name=item["corp_name"],
+                        rcept_no=item["rcept_no"],
+                        report_nm=item["report_nm"],
+                        rcept_dt=item["rcept_dt"],
+                        pblntf_ty=item["pblntf_ty"],
+                    )
+                )
+
+            total_page = int(data.get("total_page", 1) or 1)
+            if page_no >= total_page:
+                break
+            page_no += 1
+
+        return filings
+
+    def download_document(self, rcept_no: str) -> bytes:
+        """공시서류 원문을 ZIP(binary) 그대로 반환한다. 호출부에서 압축을 풀어 파싱한다."""
+        resp = self._get("document.xml", rcept_no=rcept_no)
+        return resp.content

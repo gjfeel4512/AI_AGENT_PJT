@@ -1,0 +1,130 @@
+"""재무 Agent: Claude 툴콜링 루프.
+
+질문을 받으면 Claude가 도구(기업 검색 / 재무제표 조회 / 재무비율 계산)를 스스로 골라 호출하고,
+도구 오류를 읽고 다시 시도하며, 도구 결과에 근거해서만 답한다.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any, Optional
+
+from agent.financial.dart_financials import FinancialClient
+from agent.financial.tools import TOOLS, run_tool
+
+DEFAULT_MODEL = "claude-sonnet-4-5"
+
+SYSTEM_PROMPT = """너는 '재무 Agent'다. DART 사업보고서의 재무 데이터를 근거로 기업의 재무 수치를 조회·계산·비교해서 설명한다.
+오늘 날짜: {today}
+
+규칙
+1. 모든 숫자는 반드시 도구 결과에서만 가져온다. 기억이나 추측으로 숫자를 말하지 않는다.
+2. 재무비율 계산은 직접 하지 말고 calc_financial_ratio 도구를 쓴다.
+3. 연도를 모르면 오늘 날짜 기준으로 가장 최근 사업보고서 연도(보통 작년)로 먼저 조회한다. 데이터가 없다는 오류가 나오면 한 해 앞 연도로 다시 시도한다.
+4. 두 회사 이상을 비교하는 질문은 회사마다 각각 조회한 뒤 표로 비교한다.
+5. 기본은 연결재무제표다. 별도 기준으로 대체되면 답변에 '별도 기준'이라고 밝힌다.
+6. 도구가 돌려준 값이 없거나(null) 오류면 지어내지 말고 '확인되지 않았다'고 말한다.
+7. 답변 맨 끝에 반드시 이 형식으로 출처를 붙인다(절대 빠뜨리지 않는다): "출처: 사업보고서 접수번호 {{rcept_no}}, {{url}}" — {{rcept_no}}와 {{url}}은 도구 결과의 source 필드 값을 그대로 쓴다.
+8. 금액은 읽기 쉽게 억 원 또는 조 원으로 환산해도 되지만, 환산은 도구 결과의 원 단위 값을 그대로 나누는 것만 허용한다.
+9. 주가 예측, 매수·매도 추천 같은 투자 권유는 하지 않는다. 그런 요청에는 정중히 거절하고, 대신 답할 수 있는 재무 수치를 안내한다.
+10. 재무 수치와 무관한 질문(뉴스, 시세, 상품 설명 등)은 '재무 Agent의 범위가 아니다'라고 짧게 안내한다.
+11. calc_financial_ratio 결과에 sector_avg_pct가 있으면, 회사 수치와 업종 평균을 비교해서 높은지 낮은지 한 줄 평가를 덧붙인다. 없으면(파일럿 업종 목록 밖 회사) 업종 비교는 하지 않는다.
+답변은 한국어로, 짧고 쉽게 쓴다. 전문 용어는 한 줄로 풀어서 설명한다.
+마지막 줄은 항상 "출처: 사업보고서 접수번호 ..., ..." 형식이어야 한다. 이걸 빠뜨리면 틀린 답변이다."""
+
+
+@dataclass
+class AgentResult:
+    answer: str
+    tool_calls: list[dict] = field(default_factory=list)
+    sources: list[dict] = field(default_factory=list)
+    turns: int = 0
+    finished: bool = True
+
+
+class FinancialAgent:
+    def __init__(
+        self,
+        llm: Optional[Any] = None,
+        dart: Optional[FinancialClient] = None,
+        model: Optional[str] = None,
+        max_turns: int = 8,
+        max_seconds: float = 600.0,
+    ):
+        self._llm = llm
+        self.dart = dart
+        self.provider = os.environ.get("LLM_PROVIDER", "anthropic")
+        if self.provider == "ollama":
+            self.model = model or os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
+        else:
+            self.model = model or os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL)
+        self.max_turns = max_turns
+        # 로컬 CPU 모델은 질문이 복잡해지면 턴당 수십초~분이 걸려서, 턴 횟수만으론
+        # "오래 걸리고 있다"는 걸 못 잡는다 — 전체 실행시간도 같이 예산으로 둔다.
+        self.max_seconds = float(os.environ.get("AGENT_MAX_SECONDS", max_seconds))
+
+    # 실제 실행 때만 SDK/서버 연결이 필요하도록 늦게 만든다 (테스트에서는 가짜를 주입)
+    def _get_llm(self):
+        if self._llm is None:
+            if self.provider == "ollama":
+                from agent.llm_ollama import OllamaLLM
+
+                self._llm = OllamaLLM(model=self.model)
+            else:
+                import anthropic
+
+                self._llm = anthropic.Anthropic()
+        return self._llm
+
+    def _get_dart(self) -> FinancialClient:
+        if self.dart is None:
+            self.dart = FinancialClient()
+        return self.dart
+
+    def ask(self, question: str) -> AgentResult:
+        llm, dart = self._get_llm(), self._get_dart()
+        system = SYSTEM_PROMPT.format(today=date.today().isoformat())
+        messages: list[dict] = [{"role": "user", "content": question}]
+        result = AgentResult(answer="")
+        started_at = time.monotonic()
+
+        for turn in range(1, self.max_turns + 1):
+            if time.monotonic() - started_at > self.max_seconds:
+                result.finished = False
+                result.answer = f"실행 시간이 {self.max_seconds:.0f}초를 넘어 답변을 끝내지 못했습니다. 질문을 더 구체적으로 나눠서 다시 물어봐 주세요."
+                return result
+            result.turns = turn
+            response = llm.messages.create(
+                model=self.model, max_tokens=2048, system=system, tools=TOOLS, messages=messages
+            )
+            if response.stop_reason != "tool_use":
+                result.answer = "".join(b.text for b in response.content if b.type == "text").strip()
+                return result
+
+            messages.append({"role": "assistant", "content": response.content})
+            tool_results = []
+            for block in response.content:
+                if block.type != "tool_use":
+                    continue
+                output = run_tool(dart, block.name, dict(block.input))
+                failed = "error" in output
+                result.tool_calls.append({"name": block.name, "input": dict(block.input), "ok": not failed})
+                source = output.get("source") if isinstance(output, dict) else None
+                if source and source.get("rcept_no") and source not in result.sources:
+                    result.sources.append(source)
+                tool_results.append(
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": json.dumps(output, ensure_ascii=False),
+                        "is_error": failed,
+                    }
+                )
+            messages.append({"role": "user", "content": tool_results})
+
+        result.finished = False
+        result.answer = "도구 호출이 최대 횟수에 도달해 답변을 끝내지 못했습니다. 질문을 더 구체적으로 나눠서 다시 물어봐 주세요."
+        return result

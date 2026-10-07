@@ -1,0 +1,119 @@
+import json
+from types import SimpleNamespace
+
+from agent.finance_agent import FinancialAgent
+from agent.financial.dart_financials import CorpInfo
+from agent.financial.tools import run_tool
+from tests.conftest import FakeFinancialClient
+
+
+def test_find_company_name_variants(fake_client):
+    assert fake_client.find_company("테스트전자")[0].stock_code == "111111"
+    assert fake_client.find_company("SK테스트")[0].corp_name == "에스케이테스트"  # SK -> 에스케이
+    assert fake_client.find_company("333333")[0].corp_name == "테스트화학"
+    assert fake_client.find_company("없는회사") == []
+
+
+def test_ratio_tool_returns_three_years_with_source(fake_client):
+    out = run_tool(fake_client, "calc_financial_ratio",
+                   {"company": "테스트전자", "ratio_type": "operating_margin", "bsns_year": 2024})
+    assert [r["year"] for r in out["results"]] == ["2022", "2023", "2024"]
+    assert [r["value_pct"] for r in out["results"]] == [5.0, 8.0, 10.0]
+    assert out["source"]["rcept_no"] == "20250311000001"
+    assert out["fs_type"] == "연결"
+
+
+def test_tool_errors_are_returned_not_raised(fake_client):
+    no_data = run_tool(fake_client, "get_financial_statements", {"company": "테스트전자", "bsns_year": 2025})
+    assert "error" in no_data and "2024" in no_data["hint"]
+    not_found = run_tool(fake_client, "get_financial_statements", {"company": "없는회사", "bsns_year": 2024})
+    assert "error" in not_found
+    ambiguous = run_tool(fake_client, "search_company", {"query": "테스트"})
+    assert len(ambiguous["candidates"]) == 3
+    bad = run_tool(fake_client, "calc_financial_ratio", {"company": "테스트전자", "ratio_type": "per", "bsns_year": 2024})
+    assert "error" in bad
+    assert "error" in run_tool(fake_client, "no_such_tool", {})
+    assert "error" in run_tool(fake_client, "get_financial_statements", {"company": "테스트전자"})
+
+
+class SectorFakeClient(FakeFinancialClient):
+    """파일럿 종목(005930, 000660 모두 IT) 두 개로 업종 평균 계산을 검증하기 위한 가짜 클라이언트."""
+
+    def corp_index(self):
+        return [
+            CorpInfo("00593000", "삼성전자", "005930", "20250101"),
+            CorpInfo("00066000", "SK하이닉스", "000660", "20250101"),
+        ]
+
+    def fetch_key_accounts(self, corp_code, bsns_year, fs_div="CFS"):
+        accounts = {"operating_income": 100, "revenue": 1000} if corp_code == "00593000" else {"operating_income": 50, "revenue": 1000}
+        return {"fs_div": fs_div, "rcept_no": "X", "years": {str(bsns_year): accounts}}
+
+
+def test_calc_ratio_adds_sector_average_for_pilot_companies():
+    out = run_tool(SectorFakeClient(), "calc_financial_ratio",
+                    {"company": "005930", "ratio_type": "operating_margin", "bsns_year": 2024})
+    assert out["sector"] == "IT"
+    assert out["sector_avg_pct"] == 5.0  # SK하이닉스 50/1000*100, 삼성전자 자신은 제외
+    assert out["sector_sample_size"] == 1
+
+
+def test_calc_ratio_has_no_sector_fields_for_non_pilot_company(fake_client):
+    out = run_tool(fake_client, "calc_financial_ratio",
+                    {"company": "테스트전자", "ratio_type": "operating_margin", "bsns_year": 2024})
+    assert "sector" not in out and "sector_avg_pct" not in out
+
+
+# --- 가짜 LLM: 스크립트대로 응답한다 -------------------------------------------
+def _tool_use(call_id, name, args):
+    return SimpleNamespace(type="tool_use", id=call_id, name=name, input=args)
+
+
+def _text(text):
+    return SimpleNamespace(type="text", text=text)
+
+
+class ScriptedLLM:
+    def __init__(self, responses):
+        self._responses = list(responses)
+        self.requests = []
+        self.messages = SimpleNamespace(create=self._create)
+
+    def _create(self, **kwargs):
+        # 에이전트가 같은 messages 리스트를 계속 늘리므로, 호출 시점의 복사본을 기록한다
+        self.requests.append({**kwargs, "messages": list(kwargs["messages"])})
+        return self._responses.pop(0)
+
+
+def test_agent_recovers_from_no_data_by_retrying_previous_year(fake_client):
+    llm = ScriptedLLM([
+        SimpleNamespace(stop_reason="tool_use", content=[_tool_use("t1", "calc_financial_ratio",
+            {"company": "테스트전자", "ratio_type": "operating_margin", "bsns_year": 2025})]),
+        SimpleNamespace(stop_reason="tool_use", content=[_tool_use("t2", "calc_financial_ratio",
+            {"company": "테스트전자", "ratio_type": "operating_margin", "bsns_year": 2024})]),
+        SimpleNamespace(stop_reason="end_turn", content=[_text("영업이익률은 10.0%입니다.")]),
+    ])
+    result = FinancialAgent(llm=llm, dart=fake_client).ask("테스트전자 영업이익률 알려줘")
+
+    assert result.finished and result.turns == 3
+    assert [c["ok"] for c in result.tool_calls] == [False, True]
+    assert result.sources[0]["rcept_no"] == "20250311000001"
+    assert "10.0%" in result.answer
+    # 두 번째 요청에는 첫 도구 오류(hint 포함)가 tool_result로 전달되어야 한다
+    second_user = llm.requests[1]["messages"][-1]["content"][0]
+    assert second_user["is_error"] is True
+    assert "2024" in json.loads(second_user["content"])["hint"]
+
+
+def test_agent_stops_after_max_turns(fake_client):
+    looping = SimpleNamespace(stop_reason="tool_use", content=[_tool_use("t", "search_company", {"query": "테스트전자"})])
+    llm = ScriptedLLM([looping] * 5)
+    result = FinancialAgent(llm=llm, dart=fake_client, max_turns=3).ask("무한 루프")
+    assert result.finished is False and result.turns == 3
+
+
+def test_agent_stops_when_time_budget_exceeded(fake_client):
+    llm = ScriptedLLM([SimpleNamespace(stop_reason="end_turn", content=[_text("안 나와야 함")])])
+    result = FinancialAgent(llm=llm, dart=fake_client, max_seconds=0).ask("시간 초과 테스트")
+    assert result.finished is False and "실행 시간" in result.answer
+    assert llm.requests == []  # 시간 예산을 턴 시작 전에 체크하므로 LLM 호출 자체가 없어야 한다

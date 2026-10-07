@@ -1,0 +1,89 @@
+"""벡터DB(Postgres+pgvector, vector-db 서비스) 연결 헬퍼.
+
+파이프라인 상태 추적(companies/filings)과 앞으로 만들 청크/임베딩 저장에 쓴다.
+스키마 정의는 pipeline/db/schema.sql 참고 — 이 파일은 그 스키마를 다루는
+파이썬 쪽 함수만 모아둔다.
+"""
+from __future__ import annotations
+
+import os
+from contextlib import contextmanager
+from typing import Iterator, Optional
+
+import psycopg2
+import psycopg2.extensions
+
+
+def _connect() -> psycopg2.extensions.connection:
+    return psycopg2.connect(
+        host=os.environ.get("VECTOR_DB_HOST", "vector-db"),
+        port=int(os.environ.get("VECTOR_DB_PORT", "5432")),
+        dbname=os.environ["VECTOR_DB_NAME"],
+        user=os.environ["VECTOR_DB_USER"],
+        password=os.environ["VECTOR_DB_PASSWORD"],
+    )
+
+
+@contextmanager
+def get_cursor(commit: bool = False) -> Iterator[psycopg2.extensions.cursor]:
+    """with get_cursor(commit=True) as cur: ... 형태로 사용.
+    블록이 끝나면(예외 여부와 무관하게) 커넥션을 정리한다.
+    commit=True일 때만 커밋하고, 예외가 나면 커밋하지 않은 채로 커넥션이 닫혀서
+    자동으로 롤백된다."""
+    conn = _connect()
+    try:
+        cur = conn.cursor()
+        yield cur
+        if commit:
+            conn.commit()
+    finally:
+        conn.close()
+
+
+def upsert_company(
+    cur: psycopg2.extensions.cursor,
+    *,
+    corp_code: str,
+    corp_name: str,
+    stock_code: Optional[str],
+    sector: Optional[str],
+) -> None:
+    cur.execute(
+        """
+        INSERT INTO companies (corp_code, corp_name, stock_code, sector)
+        VALUES (%s, %s, %s, %s)
+        ON CONFLICT (corp_code) DO UPDATE SET
+            corp_name = EXCLUDED.corp_name,
+            stock_code = EXCLUDED.stock_code,
+            sector = EXCLUDED.sector,
+            updated_at = now()
+        """,
+        (corp_code, corp_name, stock_code, sector),
+    )
+
+
+def upsert_filing_discovered(
+    cur: psycopg2.extensions.cursor,
+    *,
+    rcept_no: str,
+    corp_code: str,
+    report_nm: str,
+    rcept_dt: str,  # "YYYYMMDD" 문자열 그대로 넘기면 SQL에서 DATE로 변환
+    pblntf_ty: str,
+    pblntf_detail_ty: Optional[str],
+) -> bool:
+    """새로 발견된 공시를 filings 테이블에 기록한다.
+
+    이미 있는 rcept_no면 아무것도 바꾸지 않고 False를 반환한다 — 호출부(DAG)가
+    이 값으로 "Kafka에 새로 발행해야 하는 건인지"를 판단해서, 같은 DAG을 여러 번
+    돌려도 중복 발행이 안 생기게 하는 용도다.
+    """
+    cur.execute(
+        """
+        INSERT INTO filings (rcept_no, corp_code, report_nm, rcept_dt, pblntf_ty, pblntf_detail_ty)
+        VALUES (%s, %s, %s, TO_DATE(%s, 'YYYYMMDD'), %s, %s)
+        ON CONFLICT (rcept_no) DO NOTHING
+        """,
+        (rcept_no, corp_code, report_nm, rcept_dt, pblntf_ty, pblntf_detail_ty),
+    )
+    return cur.rowcount == 1

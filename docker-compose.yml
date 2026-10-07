@@ -1,0 +1,209 @@
+name: dartline-local
+
+# AWS를 아직 못 쓰는 동안, 나중에 Terraform으로 옮길 AWS 서비스들을 로컬에서 흉내 낸다.
+# S3 -> MinIO, MSK(Kafka) -> 로컬 Kafka(KRaft, 단일 브로커), RDS/OpenSearch(pgvector) -> 로컬 Postgres+pgvector,
+# MWAA -> 로컬 Airflow(Docker, LocalExecutor). 자세한 매핑은 infra-architecture.md 참고.
+
+services:
+  # --- Kafka (KRaft 모드, 단일 브로커. Zookeeper 불필요) ---
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: dartline-kafka
+    ports:
+      - "9094:9094"   # 윈도우(호스트)에서 직접 접속할 때 쓰는 포트. 컨테이너끼리는 kafka:9092로 통신
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # 리스너를 두 개로 나눈다: PLAINTEXT는 컨테이너 간 통신용(kafka-ui, 앞으로 만들 워커들이 씀),
+      # PLAINTEXT_HOST는 윈도우 호스트에서 직접 접속할 때 씀. 하나만 두면(advertised.listeners=localhost)
+      # 컨테이너 안에서는 "localhost"가 자기 자신을 가리켜서 다른 컨테이너가 브로커를 못 찾는 문제가 생긴다.
+      KAFKA_LISTENERS: PLAINTEXT://:9092,PLAINTEXT_HOST://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # --- Kafka 토픽/메시지를 눈으로 확인하기 위한 웹 UI (선택 사항이지만 디버깅에 유용) ---
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: dartline-kafka-ui
+    depends_on:
+      - kafka
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+
+  # --- MinIO: S3 호환 오브젝트 스토리지. Bronze/Silver/Gold 버킷을 여기 둔다 ---
+  # 2025년에 minio/minio, minio/mc가 Docker Hub에서 내려가서 quay.io 경로로 사용한다.
+  minio:
+    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    container_name: dartline-minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # 관리 콘솔 (브라우저로 접속해서 버킷 내용 확인 가능)
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # --- MinIO가 뜨면 bronze/silver/gold 버킷을 자동으로 만들어주는 일회성 컨테이너 ---
+  # minio/mc 이미지도 Docker Hub에서 내려가서, 대신 AWS 공식 aws-cli 이미지로 S3 호환 API를 호출해 버킷을 만든다.
+  # (파이프라인 코드 자체도 boto3로 S3/MinIO에 접근할 예정이라 방식이 일관됨)
+  minio-init:
+    image: amazon/aws-cli:latest
+    container_name: dartline-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        aws --endpoint-url http://minio:9000 s3 mb s3://dartline-bronze || true
+        aws --endpoint-url http://minio:9000 s3 mb s3://dartline-silver || true
+        aws --endpoint-url http://minio:9000 s3 mb s3://dartline-gold || true
+        echo 'buckets ready'
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      AWS_DEFAULT_REGION: us-east-1
+
+  # --- 벡터DB: pgvector 확장이 들어간 Postgres. 파이프라인 상태 추적 + Silver/Gold 저장용 ---
+  # 스키마(pipeline/db/schema.sql)는 볼륨이 비어있는 최초 기동 시 자동 적용됨.
+  # 이미 떠 있던 볼륨에는 적용 안 되니, 스키마를 다시 적용하려면
+  # `docker compose down` 후 `docker volume rm dartline-local_vector_db_data` 하고 다시 올릴 것.
+  vector-db:
+    image: pgvector/pgvector:pg16
+    container_name: dartline-vector-db
+    ports:
+      - "5433:5432"   # 호스트 5433 -> 컨테이너 5432 (Airflow DB와 포트 겹치지 않게)
+    environment:
+      POSTGRES_DB: ${VECTOR_DB_NAME}
+      POSTGRES_USER: ${VECTOR_DB_USER}
+      POSTGRES_PASSWORD: ${VECTOR_DB_PASSWORD}
+    volumes:
+      - vector_db_data:/var/lib/postgresql/data
+      - ./pipeline/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${VECTOR_DB_USER} -d ${VECTOR_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # --- Airflow 메타데이터 DB (벡터DB와 별도 인스턴스로 분리) ---
+  airflow-db:
+    image: postgres:16
+    container_name: dartline-airflow-db
+    environment:
+      POSTGRES_DB: ${AIRFLOW_DB_NAME}
+      POSTGRES_USER: ${AIRFLOW_DB_USER}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+    volumes:
+      - airflow_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AIRFLOW_DB_USER} -d ${AIRFLOW_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # --- Airflow 초기화 (DB 마이그레이션 + admin 계정 생성). 한 번 실행되고 종료됨 ---
+  airflow-init:
+    image: apache/airflow:2.10.3-python3.11
+    container_name: dartline-airflow-init
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+    environment: &airflow-common-env
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER}:${AIRFLOW_DB_PASSWORD}@airflow-db/${AIRFLOW_DB_NAME}
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
+      # DAG(pipeline/*)이 쓰는 값들. DART_API_KEY는 .env에서 채움
+      DART_API_KEY: ${DART_API_KEY}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # vector-db 접속 정보. 5432는 컨테이너 내부 포트(호스트 노출용 5433과 다름)
+      VECTOR_DB_HOST: vector-db
+      VECTOR_DB_PORT: "5432"
+      VECTOR_DB_NAME: ${VECTOR_DB_NAME}
+      VECTOR_DB_USER: ${VECTOR_DB_USER}
+      VECTOR_DB_PASSWORD: ${VECTOR_DB_PASSWORD}
+      # 공식 Airflow 이미지가 컨테이너 기동 시 pip install해주는 방식. requirements.txt를 따로 안 만들어도 됨
+      _PIP_ADDITIONAL_REQUIREMENTS: "kafka-python==2.0.2 requests==2.32.3 psycopg2-binary==2.9.9"
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create \
+          --username ${AIRFLOW_ADMIN_USER} \
+          --password ${AIRFLOW_ADMIN_PASSWORD} \
+          --firstname dartline \
+          --lastname admin \
+          --role Admin \
+          --email admin@example.com || true
+
+  # --- Airflow 웹서버 (DAG 확인/수동 트리거용 UI) ---
+  airflow-webserver:
+    image: apache/airflow:2.10.3-python3.11
+    container_name: dartline-airflow-webserver
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      vector-db:
+        condition: service_healthy
+    environment: *airflow-common-env
+    command: webserver
+    ports:
+      - "8081:8080"   # kafka-ui가 8080을 쓰므로 8081로 노출
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./pipeline:/opt/airflow/dags/pipeline
+      - airflow_logs:/opt/airflow/logs
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # --- Airflow 스케줄러 (DAG 실행 담당) ---
+  airflow-scheduler:
+    image: apache/airflow:2.10.3-python3.11
+    container_name: dartline-airflow-scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      vector-db:
+        condition: service_healthy
+    environment: *airflow-common-env
+    command: scheduler
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./pipeline:/opt/airflow/dags/pipeline
+      - airflow_logs:/opt/airflow/logs
+
+volumes:
+  kafka_data:
+  minio_data:
+  vector_db_data:
+  airflow_db_data:
+  airflow_logs:
