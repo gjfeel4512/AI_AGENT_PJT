@@ -122,12 +122,29 @@ CloudWatch로 기본적인 인프라 지표(EKS 노드 상태, MSK 컨슈머 랙
 | Bedrock(Nova Lite, 소규모 테스트) | 사용량 기반, ~$1-5 | Claude보다 1st-party라 더 저렴한 편. 막히면 Sonnet 5 기준 ~$5-15로 재추정 |
 | ECR + Secrets Manager | ~$2 | |
 
-### 다음 단계 (순서대로)
-1. ~~AWS 자격증명/리전 고정~~ 완료 (계정 827913617635 / de-ai-14, 리전 us-west-1)
-2. ~~IRSA 권한 확인~~ 완료 — 블로커 아님
-3. ~~Bedrock 모델 액세스 확인~~ 완료 — Claude는 marketplace 권한 때문에 막힘, Nova Lite는 실제 호출 성공. → **결정: Nova Lite/Pro로 전환.** `agent/llm_bedrock.py`는 Nova Converse API 포맷(`messages[].content[].text`, `inferenceConfig`)으로 구현.
-4. Terraform S3 백엔드 구성 (첫 apply 전 필수, 아직 안 함)
-5. `terraform/modules/network` 수정(죽은 OpenSearch 규칙 제거, vector_db SG가 EKS 자동 생성 SG를 참조하도록), `eks`/`vector-db`/`agent-service` 모듈 작성
-6. `agent/` Dockerfile 작성 + ECR 푸시
-7. `agent/llm_bedrock.py` 작성 — 기존 `llm_ollama.py`와 같은 패턴으로 Bedrock을 Anthropic 형식(`_Block`/`_Response`)으로 감싸는 어댑터. **3번 결정에 따라 Claude Converse API 포맷 또는 Nova Converse API 포맷 중 하나로 구현** (코드 작업, 인프라와 별도)
-8. `terraform apply` → 엔드투엔드 테스트 → 세션 종료 시 `terraform destroy`(EKS) / RDS stop 습관화
+### 체크리스트 (2026-10-13 갱신)
+
+**완료**
+- ~~AWS 자격증명/리전 고정~~ (계정 827913617635, us-west-1)
+- ~~IRSA 권한 확인~~, ~~Bedrock 모델 액세스 확인~~ (Claude는 marketplace 막힘 → Nova Lite/Pro로 전환)
+- ~~Terraform S3 백엔드, network/eks/vector-db/agent-service 모듈~~, ~~agent Dockerfile + ECR 푸시~~, ~~agent/llm_bedrock.py~~
+- ~~terraform apply + EKS 엔드투엔드 테스트~~ (Bedrock+RDS+DART 전부 거쳐서 정상 응답 확인)
+- ~~RDS 최소권한 `agent_app` 롤 분리~~, ~~DART_API_KEY를 Secrets Manager+IRSA로 이전~~
+- ~~DART API 재시도/백오프~~, ~~Agent 구조화 로깅~~
+- ~~파일럿 기업 중 지주회사(SK스퀘어) 교체 + 캐시 잔여 데이터 삭제~~
+- ~~금융 섹터 10개 지주사 여부 확인~~ (operating_margin/net_margin만 None, ROE 등은 정상 — 안전한 실패모드라 교체 불필요)
+
+**완료 (추가)**
+- ~~Fargate 파드 로그를 CloudWatch로 영구 보존~~ — `k8s/fargate-logging.yaml`(aws-observability 네임스페이스 + aws-logging ConfigMap) + `fargate_pod_execution` role에 CloudWatch Logs 권한. 로그 그룹 `/financeagent-dev/fargate`에 실제로 쌓이는 것 확인함(2026-10-13).
+
+### EKS를 destroy했다가 다시 `terraform apply`로 올릴 때마다 해야 하는 것
+EKS를 세션 종료 시 `terraform destroy -target="module.eks"`로 내리는 게 제일 효과적인 비용 절감 레버다(RDS/ECR/네트워크는 안 건드림, ~10-15분 소요 재생성). RDS는 7일 이내면 `aws rds stop-db-instance`로도 stop 가능. **단, EKS를 다시 올리면 클러스터 안에 있던 건(Terraform이 관리 안 하는 것) 전부 사라지므로 매번 다시 해줘야 한다:**
+1. `aws eks update-kubeconfig --region us-west-1 --name financeagent-dev-eks` (kubectl이 새 클러스터를 보게)
+2. `kubectl apply -f k8s/agent-namespace.yaml -f k8s/agent-serviceaccount.yaml` (네임스페이스/IRSA ServiceAccount)
+3. `kubectl apply -f k8s/fargate-logging.yaml` (CloudWatch 로깅)
+4. `kubectl delete pod -n kube-system -l k8s-app=kube-dns` (CoreDNS 재시작 필요 — Fargate 프로필이 클러스터 생성과 거의 동시에 만들어져서, 최초 CoreDNS 파드가 그 프로필을 못 타고 Pending으로 멈추는 게 매번 재현됨. 재시작하면 정상 스케줄됨)
+
+**미착수 (다음에 할 것)**
+- EKS 퍼블릭 엔드포인트 접근 IP를 팀 실제 공인 IP로 제한 (`eks_public_access_cidrs` 변수는 준비됐고 기본값만 아직 전체 개방)
+- 공시 원문 다운로드/파싱 워커 (`document_chunks.content`를 채우는 게 없어서 `vector_search` 도구가 항상 빈 결과)
+- 공시팀 파이프라인과 재무 Agent 간 연동 방식 확정 — 재무 Agent가 지금 1회성 k8s Job(CLI)으로만 테스트돼서, 다른 Agent가 호출할 방법이 아직 없음

@@ -74,13 +74,12 @@ AI_AGENT_PJT/
 
 ## 지금까지 한 것
 
-로컬 개발 스택(`docker-compose.yml`)과 AWS 인프라(`terraform/` — network/EKS/RDS/agent-service)를 둘 다 구성했다. 공시 파이프라인 쪽은 DART Open API 클라이언트, Kafka producer, 첫 Airflow DAG(`dart_discover_filings`)까지 — 다운로드/파싱/임베딩 워커는 아직. 재무 Agent(`agent/`)는 DART 조회·재무비율 계산·업종 평균 비교 도구와 Postgres 캐시(`agent_financial_cache`)까지 완성했고, LLM은 Ollama(로컬 무료)/Anthropic/Bedrock Nova(AWS) 중 환경변수로 선택한다.
+로컬 개발 스택(`docker-compose.yml`)과 AWS 인프라(`terraform/` — network/EKS/RDS/agent-service)를 둘 다 구성했다. 공시 파이프라인 쪽은 DART Open API 클라이언트, Kafka producer, 첫 Airflow DAG(`dart_discover_filings`)까지 — 다운로드/파싱/임베딩 워커는 아직. 재무 Agent(`agent/`)는 DART 조회·재무비율 계산·업종 평균 비교·`vector_search` 도구와 Postgres 캐시(`agent_financial_cache`)까지 완성했고, LLM은 Bedrock Nova로 통일(Ollama/Anthropic 어댑터는 남아있지만 현재 안 씀, 2026-10-13~). EKS에 실제로 배포해서 Bedrock+RDS(최소권한 `agent_app` 롤)+DART API까지 엔드투엔드로 동작하는 것도 확인했다.
 
 ## 다음 단계
 
-1. agent 컨테이너 ECR 푸시, EKS에 Deployment/ServiceAccount(IRSA)로 배포
-2. RDS에 `schema.sql` 적용 + 최소권한 DB 롤 생성 (지금은 마스터 계정 시크릿을 그대로 씀 — `Infra architecture.md` 보안 리뷰 섹션 참고)
-3. 다운스트림 워커(다운로드 → 파싱/청킹 → 임베딩) 개발
-4. 공시팀 파이프라인과 재무 Agent 간 연동 방식 확정
+1. 공시 원문 다운로드/파싱 워커 개발 (`vector_search`가 지금 항상 빈 결과인 이유 — `document_chunks.content`를 채우는 워커가 없음)
+2. 공시팀 파이프라인과 재무 Agent 간 연동 방식 확정 — 지금은 재무 Agent가 1회성 k8s Job(CLI)으로만 테스트됨, 다른 Agent가 호출할 방법이 없음
+3. Fargate 파드 로그를 CloudWatch로 영구 보존 (지금은 Job 지우면 로그도 같이 사라짐)
+4. EKS 퍼블릭 엔드포인트 접근 IP를 팀 실제 공인 IP로 제한 (`terraform/envs/dev/variables.tf`의 `eks_public_access_cidrs`, 코드는 준비됐고 기본값만 아직 전체 개방)
 
-팀 프로젝트 이름을 `financeagent`로 확정 (2026-10-13) — `terraform/envs/*/variables.tf`의 `project_name` 기본값도 이 이름으로 맞춰져 있다.

@@ -83,6 +83,29 @@ resource "aws_iam_role_policy_attachment" "fargate_pod_execution" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSFargatePodExecutionRolePolicy"
 }
 
+# Fargate 로깅(aws-logging ConfigMap)은 Fluent Bit 사이드카를 이 role로 띄운다 -
+# 로그를 CloudWatch에 쓰려면 이 role에 CloudWatch Logs 권한이 있어야 한다.
+# (없으면 kubectl logs로 Job 끝나기 전에만 볼 수 있고, Job 지우면 로그도 같이 사라짐 - 2026-10-13)
+resource "aws_iam_role_policy" "fargate_logging" {
+  name = "${local.name}-eks-fargate-logging-policy"
+  role = aws_iam_role.fargate_pod_execution.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents",
+        "logs:DescribeLogStreams",
+        "logs:PutRetentionPolicy",
+      ]
+      Resource = "arn:aws:logs:*:*:log-group:/${var.project_name}-${var.environment}/fargate*"
+    }]
+  })
+}
+
 resource "aws_eks_fargate_profile" "default" {
   cluster_name           = aws_eks_cluster.this.name
   fargate_profile_name   = "${local.name}-default"

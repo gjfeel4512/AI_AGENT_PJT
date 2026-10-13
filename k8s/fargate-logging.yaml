@@ -1,0 +1,26 @@
+# EKS Fargate 로깅 설정. 이게 없으면 Fargate 파드 로그는 kubectl logs로 파드가 살아있는
+#동안만 볼 수 있고, Job을 지우면(=파드도 같이 사라짐) 로그도 영구히 사라진다 (2026-10-13 확인된 문제).
+# 이 ConfigMap이 aws-observability 네임스페이스에 있으면, EKS가 Fargate 파드에 Fluent Bit
+# 사이드카를 자동으로 주입해서 CloudWatch Logs로 보내준다 - 별도 Fargate 프로필/파드 불필요.
+# IAM 쪼(CloudWatch Logs 쓰기 권한)는 terraform/modules/eks의 fargate_pod_execution role에 추가해둠.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aws-observability
+  labels:
+    aws-observability: enabled
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aws-logging
+  namespace: aws-observability
+data:
+  output.conf: |
+    [OUTPUT]
+        Name cloudwatch_logs
+        Match *
+        region us-west-1
+        log_group_name /financeagent-dev/fargate
+        log_stream_prefix fargate-
+        auto_create_group true
