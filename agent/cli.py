@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 
 from agent.env import load_env
 from agent.finance_agent import FinancialAgent
@@ -14,6 +15,7 @@ def main() -> None:
     parser.add_argument("-v", "--verbose", action="store_true", help="도구 호출 기록도 출력")
     args = parser.parse_args()
 
+    logging.basicConfig(level=logging.INFO, format="%(message)s")  # finance_agent의 구조화 로그가 stdout(->kubectl logs)에 보이게
     load_env()
     result = FinancialAgent().ask(args.question)
     print(result.answer)

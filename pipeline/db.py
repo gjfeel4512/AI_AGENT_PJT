@@ -136,3 +136,31 @@ def set_cached_accounts(
         """,
         (corp_code, bsns_year, fs_type, psycopg2.extras.Json(payload)),
     )
+
+
+# --- 문서 청크 임베딩 (document_chunks) -------------------------------------
+# content는 파싱 워커가 채운다(아직 없음). 여기서는 content는 있는데 embedding만
+# 비어있는 행을 찾아서 채우는, 그 다음 단계만 다룬다.
+
+def get_chunks_missing_embedding(cur: psycopg2.extensions.cursor, *, limit: int = 100) -> list[tuple[int, str]]:
+    cur.execute("SELECT id, content FROM document_chunks WHERE embedding IS NULL LIMIT %s", (limit,))
+    return cur.fetchall()
+
+
+def set_chunk_embedding(cur: psycopg2.extensions.cursor, *, chunk_id: int, vector_literal: str) -> None:
+    cur.execute("UPDATE document_chunks SET embedding = %s::vector WHERE id = %s", (vector_literal, chunk_id))
+
+
+def search_similar_chunks(cur: psycopg2.extensions.cursor, *, query_vector_literal: str, top_k: int = 5) -> list[tuple]:
+    """코사인 거리(<=>) 기준 가장 가까운 청크 top_k개. (rcept_no, section, content, distance) 반환."""
+    cur.execute(
+        """
+        SELECT rcept_no, section, content, embedding <=> %s::vector AS distance
+        FROM document_chunks
+        WHERE embedding IS NOT NULL
+        ORDER BY distance ASC
+        LIMIT %s
+        """,
+        (query_vector_literal, top_k),
+    )
+    return cur.fetchall()

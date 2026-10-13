@@ -43,3 +43,7 @@ output "agent_ecr_repository_url" {
 output "agent_service_role_arn" {
   value = module.agent_service.role_arn
 }
+
+output "dart_api_key_secret_arn" {
+  value = module.agent_service.dart_api_key_secret_arn
+}

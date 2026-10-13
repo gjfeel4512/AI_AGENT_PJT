@@ -1,0 +1,15 @@
+# DBeaver 같은 로컬 GUI 툴에서 VPC 프라이빗인 RDS에 접속하려고 만든 1회성 중계 파드.
+# kubectl port-forward로 로컬 포트 <-> 이 파드 <-> RDS를 연결한다. 다 쓰면 지울 것:
+#   kubectl delete pod rds-relay -n agent
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rds-relay
+  namespace: agent
+spec:
+  containers:
+    - name: socat
+      image: alpine/socat
+      args:
+        - "tcp-listen:5432,fork,reuseaddr"
+        - "tcp-connect:financeagent-dev-vector-db.chs4ako802p5.us-west-1.rds.amazonaws.com:5432"

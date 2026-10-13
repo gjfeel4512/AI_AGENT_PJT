@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from typing import Optional
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +32,22 @@ STATUS_NO_DATA = "013"
 
 class DartApiError(RuntimeError):
     """DART API가 정상(000)도 빈결과(013)도 아닌 status를 반환했을 때 발생."""
+
+
+def _dart_api_key_from_env() -> str:
+    """EKS에선 DART_API_KEY_SECRET_ARN(IRSA로 Secrets Manager 접근)을 쓰고, 로컬
+    docker-compose/CLI에선 DART_API_KEY 평문 env var를 그대로 쓴다(vector_db 자격증명과
+    같은 패턴 - pipeline/db.py의 VECTOR_DB_SECRET_ARN 참고)."""
+    secret_arn = os.environ.get("DART_API_KEY_SECRET_ARN")
+    if not secret_arn:
+        return os.environ["DART_API_KEY"]
+    import json
+
+    import boto3  # 로컬에서 평문 env var만 쓰면 boto3 없이도 동작하게 지연 임포트
+
+    client = boto3.client("secretsmanager")
+    secret = client.get_secret_value(SecretId=secret_arn)
+    return json.loads(secret["SecretString"])["DART_API_KEY"]
 
 
 @dataclass
@@ -52,9 +70,13 @@ class Filing:
 
 class DartClient:
     def __init__(self, api_key: Optional[str] = None, timeout: int = 30):
-        self.api_key = api_key or os.environ["DART_API_KEY"]
+        self.api_key = api_key or _dart_api_key_from_env()
         self.timeout = timeout
         self._session = requests.Session()
+        # DART는 공공 API라 가끔 일시적 5xx/타임아웃이 난다. 재시도 없이는 그런 일시적
+        # 실패 하나가 Agent의 max_tool_calls_per_turn/max_turns 예산을 그냥 날려버린다.
+        retry = Retry(total=3, backoff_factor=0.5, status_forcelist=[429, 500, 502, 503, 504])
+        self._session.mount("https://", HTTPAdapter(max_retries=retry))
 
     def _get(self, path: str, **params) -> requests.Response:
         query = {"crtfc_key": self.api_key}

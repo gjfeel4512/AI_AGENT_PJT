@@ -10,6 +10,13 @@ locals {
   name = "${var.project_name}-${var.environment}"
 }
 
+resource "aws_secretsmanager_secret" "dart_api_key" {
+  name = "${local.name}-dart-api-key"
+}
+
+# 값은 Terraform에 안 넣는다(실제 키가 git/state에 남지 않게). apply 후 1회:
+#   aws secretsmanager put-secret-value --secret-id ${local.name}-dart-api-key --secret-string '{"DART_API_KEY":"..."}'
+
 resource "aws_ecr_repository" "agent" {
   name                 = "${local.name}-agent"
   image_tag_mutability = "MUTABLE"
@@ -59,10 +66,10 @@ resource "aws_iam_role_policy" "agent_service" {
         )
       },
       {
-        Sid      = "VectorDbSecretRead"
+        Sid      = "SecretsRead"
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
-        Resource = [var.vector_db_secret_arn]
+        Resource = [var.vector_db_secret_arn, aws_secretsmanager_secret.dart_api_key.arn]
       }
     ]
   })

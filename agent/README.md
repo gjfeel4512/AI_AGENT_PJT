@@ -15,12 +15,21 @@ agent/
   financial/
     dart_financials.py    # 기업명 검색, DART 주요계정 조회 (fnlttSinglAcnt.json)
     ratios.py             # 재무비율 계산 (순수 함수)
-    tools.py              # Agent가 호출하는 도구 3개 + 스키마
+    tools.py              # Agent가 호출하는 도구 4개 + 스키마
+pipeline/
+  chunking.py              # 텍스트 청킹 (순수 함수)
+  embeddings.py             # 임베딩 생성 (EMBEDDING_PROVIDER: local/bedrock)
+  embed_chunks.py           # document_chunks의 빈 embedding을 채우는 워커
 tests/                    # 네트워크 없이 도는 단위 테스트 (가짜 DART/가짜 LLM)
 evals/financial_questions.json   # 평가 질문 세트 뼈대 (expected는 실제 값으로 채울 것)
 ```
 
-도구: `search_company`, `get_financial_statements`, `calc_financial_ratio`.
+도구: `search_company`, `get_financial_statements`, `calc_financial_ratio`, `vector_search`.
+`vector_search`는 `document_chunks`(공시 원문 텍스트+임베딩)를 코사인 거리로 검색한다 - 다만 공시
+원문을 다운로드/파싱해서 `content`를 채우는 워커가 아직 없어서 지금은 항상 빈 결과를 돌려준다
+(DB 에러가 아니라 "아직 자료 없음"으로 처리). `pipeline/embed_chunks.py`는 content가 이미 있고
+embedding만 비어있는 행을 채우는 다음 단계만 담당 - `EMBEDDING_PROVIDER=local`(기본, 해시 기반
+가짜 임베딩, 배선 테스트용)/`bedrock`(Titan v1, 1536차원)로 전환 가능.
 도구는 실패해도 예외 대신 `{"error", "hint"}`를 돌려주고, Agent가 이를 읽고 스스로 재시도한다(예: 아직 공시 전인 연도면 전년도로 다시 조회).
 
 ## 실행

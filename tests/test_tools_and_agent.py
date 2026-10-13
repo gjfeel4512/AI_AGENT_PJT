@@ -1,4 +1,5 @@
 import json
+import logging
 from types import SimpleNamespace
 
 from agent.finance_agent import FinancialAgent
@@ -146,3 +147,18 @@ def test_agent_caps_tool_calls_within_a_single_turn(fake_client):
     second_request_tool_results = llm.requests[1]["messages"][-1]["content"]
     assert sum(r["is_error"] for r in second_request_tool_results) == 3
     assert "한도" in json.loads(second_request_tool_results[-1]["content"])["error"]
+
+
+def test_ask_logs_one_structured_summary_line(fake_client, caplog):
+    llm = ScriptedLLM([SimpleNamespace(stop_reason="end_turn", content=[_text("답변")])])
+    with caplog.at_level(logging.INFO, logger="agent.finance_agent"):
+        FinancialAgent(llm=llm, dart=fake_client).ask("로그 테스트 질문")
+
+    records = [r for r in caplog.records if r.name == "agent.finance_agent"]
+    assert len(records) == 1
+    payload = json.loads(records[0].message)
+    assert payload["event"] == "agent_ask"
+    assert payload["question"] == "로그 테스트 질문"
+    assert payload["finished"] is True
+    assert payload["turns"] == 1
+    assert "elapsed_s" in payload

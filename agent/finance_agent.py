@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass, field
@@ -14,6 +15,8 @@ from typing import Any, Optional
 
 from agent.financial.dart_financials import FinancialClient
 from agent.financial.tools import TOOLS, run_tool
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "claude-sonnet-4-5"
 
@@ -95,11 +98,31 @@ class FinancialAgent:
         return self.dart
 
     def ask(self, question: str) -> AgentResult:
+        started_at = time.monotonic()
+        result = self._ask_inner(question, started_at)
+        self._log_summary(question, result, time.monotonic() - started_at)
+        return result
+
+    def _log_summary(self, question: str, result: AgentResult, elapsed_s: float) -> None:
+        # ai_agent 커리큘럼의 트레이싱 아이디어를 LangSmith 같은 외부 서비스 없이 구현한 버전 -
+        # Fargate에선 stdout이 그대로 로그라서, 구조화 JSON 한 줄이면 kubectl logs로 바로 분석 가능.
+        logger.info(json.dumps({
+            "event": "agent_ask",
+            "provider": self.provider,
+            "model": self.model,
+            "question": question[:200],
+            "turns": result.turns,
+            "finished": result.finished,
+            "elapsed_s": round(elapsed_s, 2),
+            "num_tool_calls": len(result.tool_calls),
+            "tool_calls": [{"name": c["name"], "ok": c["ok"]} for c in result.tool_calls],
+        }, ensure_ascii=False))
+
+    def _ask_inner(self, question: str, started_at: float) -> AgentResult:
         llm, dart = self._get_llm(), self._get_dart()
         system = SYSTEM_PROMPT.format(today=date.today().isoformat())
         messages: list[dict] = [{"role": "user", "content": question}]
         result = AgentResult(answer="")
-        started_at = time.monotonic()
 
         for turn in range(1, self.max_turns + 1):
             if time.monotonic() - started_at > self.max_seconds:

@@ -1,7 +1,7 @@
 # 첫 엔드투엔드 실동작 확인용 1회성 Job. agent/cli.py가 질문 하나 받고 답하면 끝나는
 # one-shot 프로그램이라 Deployment가 아니라 Job을 쓴다(재시작 루프가 맞지 않음).
-# DART_API_KEY는 여기 없음 - 실행 전에 Secret을 먼저 만들어야 한다:
-#   kubectl create secret generic agent-dart-api-key -n agent --from-literal=DART_API_KEY=<key>
+# DART_API_KEY는 이제 평문 k8s Secret이 아니라 Secrets Manager(IRSA)로 읽는다 -
+# terraform apply 후 1회 aws secretsmanager put-secret-value로 실제 키를 넣어야 함.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -16,7 +16,7 @@ spec:
       containers:
         - name: agent
           image: 827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-agent:latest
-          args: ["삼성전자의 최근 영업이익률 알려줘", "-v"]
+          args: ["LG이노텍의 2025년 영업이익률과 업종 평균을 비교해줘", "-v"]
           env:
             - name: LLM_PROVIDER
               value: bedrock
@@ -24,5 +24,5 @@ spec:
               value: us-west-1
             - name: VECTOR_DB_SECRET_ARN
               value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-vector-db-agent-app-credentials-aXB2qa
-            - name: DART_API_KEY
-              valueFrom: { secretKeyRef: { name: agent-dart-api-key, key: DART_API_KEY } }
+            - name: DART_API_KEY_SECRET_ARN
+              value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-dart-api-key-na1QKM

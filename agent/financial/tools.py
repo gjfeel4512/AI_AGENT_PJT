@@ -57,6 +57,22 @@ TOOLS: list[dict] = [
         },
     },
     {
+        "name": "vector_search",
+        "description": (
+            "공시 원문 텍스트(사업의 내용, 재무제표 주석 등)를 의미 기반으로 검색한다. "
+            "숫자 조회는 get_financial_statements/calc_financial_ratio를 쓰고, 이 도구는 "
+            "'왜', '어떻게' 같은 서술형 내용을 찾을 때만 쓴다. 아직 색인된 문서가 적어 결과가 없을 수 있다."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "찾고 싶은 내용을 자연어로"},
+                "top_k": {"type": "integer", "description": "반환할 결과 수 (기본 5)"},
+            },
+            "required": ["query"],
+        },
+    },
+    {
         "name": "calc_financial_ratio",
         "description": (
             "재무비율을 3개년치 계산한다. 숫자 계산은 직접 하지 말고 반드시 이 도구를 쓴다. "
@@ -198,6 +214,32 @@ def calc_financial_ratio(
     return out
 
 
+def vector_search(query: str, top_k: int = 5) -> dict:
+    """document_chunks를 코사인 거리로 검색한다. DB가 없거나 색인된 청크가 없으면
+    에러 대신 빈 결과를 돌려준다 - 아직 파싱/임베딩 워커가 없어 늘 비어있을 수 있어서
+    "검색 실패"가 아니라 "아직 자료가 없다"로 다뤄야 한다."""
+    try:
+        from pipeline.db import get_cursor, search_similar_chunks
+        from pipeline.embeddings import embed_text, to_pgvector_literal
+
+        query_vector = to_pgvector_literal(embed_text(query))
+        with get_cursor() as cur:
+            rows = search_similar_chunks(cur, query_vector_literal=query_vector, top_k=top_k)
+    except Exception as exc:
+        logger.debug("vector_search 실패 - 빈 결과로 처리", exc_info=True)
+        return {"query": query, "hits": [], "note": f"검색을 할 수 없습니다: {exc}"}
+
+    if not rows:
+        return {"query": query, "hits": [], "note": "아직 색인된 공시 문서가 없습니다."}
+    return {
+        "query": query,
+        "hits": [
+            {"content": content, "section": section, "distance": round(float(distance), 4), "source": _source(rcept_no)}
+            for rcept_no, section, content, distance in rows
+        ],
+    }
+
+
 def run_tool(client: FinancialClient, name: str, args: dict) -> dict:
     """도구 이름과 인자를 받아 실행한다. 모든 실패는 error dict로 바꿔서 돌려준다."""
     try:
@@ -209,6 +251,8 @@ def run_tool(client: FinancialClient, name: str, args: dict) -> dict:
             return calc_financial_ratio(
                 client, args["company"], args["ratio_type"], args["bsns_year"], args.get("fs_type", "consolidated")
             )
+        if name == "vector_search":
+            return vector_search(args["query"], args.get("top_k", 5))
         return {"error": f"알 수 없는 도구입니다: {name}"}
     except KeyError as exc:
         return {"error": f"필수 인자가 빠졌습니다: {exc}"}
