@@ -1,24 +1,24 @@
 # AI_AGENT_PJT — DART 공시 데이터 기반 AI 금융 리서치 에이전트 파이프라인
 
-전체 설계 배경과 아키텍처는 claude.ai 프로젝트 문서(`infra-architecture.md`, `domain-candidates.md`)에 정리되어 있다. 이 저장소는 실제 인프라 코드와 파이프라인 코드가 쌓이는 작업 공간이다.
+전체 설계 배경과 아키텍처는 `Infra architecture.md`에 정리되어 있다. 이 저장소는 실제 인프라 코드와 파이프라인 코드가 쌓이는 작업 공간이다.
 
-## 현재 단계: 로컬 개발 환경
+## 현재 단계: 로컬 + AWS 병행
 
-AWS는 아직 사용할 수 없어서, 당분간은 Docker Compose로 로컬에 전체 스택을 띄워서 개발한다. 나중에 AWS를 쓸 수 있게 되면 이미 작성해둔 `terraform/` 코드로 옮겨간다. 로컬 구성요소와 이후 AWS 대응관계는 아래 표와 같다.
+Kafka/MinIO/Airflow는 당분간 로컬 Docker Compose로 계속 쓰고(비용 없음, 기동 빠름), 재무 Agent/벡터DB/LLM은 AWS(EKS Fargate/RDS+pgvector/Bedrock Nova)로 전환됐다 (`terraform/`, 2026-10-13). RDS는 VPC 프라이빗이라 로컬 PC에서 바로 접속이 안 되므로, 로컬 개발·테스트용 Postgres+pgvector는 그대로 유지한다. 구성요소별 현재 위치:
 
-| 로컬(지금)              | AWS(나중에)         | 역할                          |
+| 구성요소                  | 위치                 | 역할                          |
 |--------------------------|----------------------|-------------------------------|
-| MinIO                     | S3                    | Bronze 오브젝트 저장(원본 XML/ZIP) |
-| Kafka(KRaft, 단일 브로커) | MSK                  | 이벤트 스트리밍                |
-| Postgres + pgvector       | OpenSearch 또는 RDS(pgvector) | 상태 추적 + Silver/Gold 저장 |
-| Airflow (Docker Compose)  | MWAA                 | 배치 스케줄링                 |
-| (해당 없음, 로컬 컨테이너) | EKS                  | Agent 서비스, 워커 실행 환경  |
+| MinIO                     | 로컬(Docker Compose)  | Bronze 오브젝트 저장(원본 XML/ZIP) |
+| Kafka(KRaft, 단일 브로커) | 로컬(Docker Compose)  | 이벤트 스트리밍                |
+| Postgres + pgvector       | 로컬(개발·테스트) + AWS RDS(배포) | 상태 추적 + Silver/Gold 저장 / Agent 캐시 |
+| Airflow (Docker Compose)  | 로컬(Docker Compose)  | 배치 스케줄링                 |
+| 재무 Agent                | AWS EKS(Fargate)      | Agent 서비스, LLM은 Bedrock Nova Lite/Pro |
 
 ## 로컬 실행 방법
 
 사전 준비: Docker Desktop 설치, 터미널에서 `docker --version` 확인.
 
-1. `.env.example`을 복사해서 `.env`로 만들고 비밀번호 등 값을 채운다 (이미 만들어져 있다면 `DART_API_KEY=` 줄에 https://opendart.fss.or.kr 에서 발급받은 키를 채워넣는다). `AIRFLOW_FERNET_KEY`는 아래 명령으로 생성:
+1. `.env`에 `DART_API_KEY=` 등 필요한 값을 채운다 (키는 https://opendart.fss.or.kr 에서 발급). `AIRFLOW_FERNET_KEY`는 아래 명령으로 생성:
    ```
    python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
    ```
@@ -44,47 +44,43 @@ AWS는 아직 사용할 수 없어서, 당분간은 Docker Compose로 로컬에 
 ```
 AI_AGENT_PJT/
   docker-compose.yml   # 로컬 개발 스택 (Kafka, MinIO, pgvector, Airflow)
-  .env.example          # 환경변수 템플릿 (DART_API_KEY 포함)
+  .env                 # 환경변수 (DART_API_KEY 포함, git에 안 올라감)
   pipeline/
-    dart_client.py      # DART Open API 클라이언트
+    dart_client.py      # DART Open API 클라이언트 (공시 파이프라인용)
     kafka_producer.py   # Kafka producer 헬퍼
-    db.py                # 벡터DB(Postgres+pgvector) 연결/upsert 헬퍼
+    db.py                # 벡터DB(Postgres+pgvector) 연결/upsert 헬퍼 + Agent 캐시 조회/저장
     db/
-      schema.sql          # DB 스키마 (companies/filings/document_chunks/financial_statements/financial_ratios)
+      schema.sql          # DB 스키마 (companies/filings/document_chunks/financial_statements/financial_ratios/agent_financial_cache)
     config/
-      pilot_companies.py  # Phase 0 파일럿 대상 기업 목록 (편집 가능)
+      pilot_companies.py  # 파일럿 대상 기업 목록 (4개 업종 x 10개사, 편집 가능)
   airflow/
     dags/
       dart_discover_filings.py  # 공시 조회 -> DB 기록 -> Kafka 발행 DAG
+  agent/                 # 재무 Agent (DART 조회/계산 tool calling, Ollama/Anthropic/Bedrock 중 선택)
   terraform/
-    modules/          # 기능별 재사용 모듈 (AWS로 넘어갈 때 사용)
+    modules/          # 기능별 재사용 모듈
       network/         # VPC, 서브넷, 보안그룹 (완료)
-      storage/         # S3 버킷 (bronze/silver/gold) — 예정
-      kafka/           # MSK 클러스터, 토픽 — 예정
-      eks/             # EKS 클러스터, 노드그룹 — 예정
-      airflow/         # MWAA 관련 리소스 — 예정
-      vector-db/       # OpenSearch 또는 RDS(pgvector) — 예정
-      agent-service/   # Agent API용 ECR, IAM — 예정
+      eks/             # EKS 클러스터(Fargate), OIDC/IRSA (완료)
+      vector-db/       # RDS PostgreSQL + pgvector (완료)
+      agent-service/   # Agent용 ECR, IRSA 역할 (완료)
     envs/
-      dev/             # 개발 환경 (network 모듈 연결 완료)
+      dev/             # 개발 환경 (위 모듈 전부 연결, us-west-1에 apply됨)
       prod/            # 운영 환경 — 예정
-  agent/               # Agent 서비스 코드 (tool calling 등) — 예정
 ```
 
 ## 데이터 스키마
 
-상태 추적(파이프라인 진행 상황) + Silver(구조화 데이터) + Gold(임베딩·재무비율)를 `vector-db` Postgres 하나에 통합했다. 자세한 설계 배경은 claude.ai 프로젝트 문서 `infra-architecture.md` 3장 참고. 테이블 5개: `companies`(기업 마스터), `filings`(공시별 파이프라인 상태), `document_chunks`(텍스트 청크 + 임베딩 벡터), `financial_statements`(재무제표 원본), `financial_ratios`(사전 계산된 재무비율). 스키마와 upsert 로직은 로컬에 실제 Postgres+pgvector를 띄워 12개 항목(멱등성, 제약조건, 벡터 컬럼 저장/조회)을 검증했다.
+상태 추적(파이프라인 진행 상황) + Silver(구조화 데이터) + Gold(임베딩·재무비율)를 `vector-db` Postgres 하나에 통합했다. 자세한 설계 배경은 `Infra architecture.md` 참고. 테이블 6개: `companies`(기업 마스터), `filings`(공시별 파이프라인 상태), `document_chunks`(텍스트 청크 + 임베딩 벡터), `financial_statements`(재무제표 원본), `financial_ratios`(사전 계산된 재무비율), `agent_financial_cache`(재무 Agent 전용 DART 조회 캐시).
 
 ## 지금까지 한 것
 
-로컬 개발 스택(`docker-compose.yml`)을 구성하고 검증했다. DART Open API 클라이언트(`pipeline/dart_client.py`)와 Kafka producer 헬퍼, 데이터 스키마(`pipeline/db/schema.sql`, `pipeline/db.py`), 첫 Airflow DAG(`dart_discover_filings`)을 작성했다. DAG은 이제 발견한 공시를 DB에 먼저 기록하고, 신규 건만 Kafka로 발행한다(재실행해도 중복 발행 안 됨). `dart_client.py`의 파싱 로직과 `db.py`의 upsert 로직은 각각 합성 픽스처/실제 Postgres로 검증했다(실제 DART API 호출 자체는 아직 안 해봄 — 다음 단계). `terraform/modules/network`에는 VPC, 퍼블릭/프라이빗 서브넷(2개 AZ), NAT Gateway, EKS/Kafka/벡터DB용 기본 보안그룹을 미리 만들어뒀다 (AWS 전환 시 바로 사용).
+로컬 개발 스택(`docker-compose.yml`)과 AWS 인프라(`terraform/` — network/EKS/RDS/agent-service)를 둘 다 구성했다. 공시 파이프라인 쪽은 DART Open API 클라이언트, Kafka producer, 첫 Airflow DAG(`dart_discover_filings`)까지 — 다운로드/파싱/임베딩 워커는 아직. 재무 Agent(`agent/`)는 DART 조회·재무비율 계산·업종 평균 비교 도구와 Postgres 캐시(`agent_financial_cache`)까지 완성했고, LLM은 Ollama(로컬 무료)/Anthropic/Bedrock Nova(AWS) 중 환경변수로 선택한다.
 
 ## 다음 단계
 
-1. `.env`에 실제 `DART_API_KEY` 입력, vector-db 볼륨 재생성 후 `docker compose up -d`로 재기동
-2. Airflow UI에서 `dart_discover_filings` DAG 수동 트리거해서 실제 동작 확인 (발행/스킵 건수, 에러 여부, DB에 데이터 쌓였는지)
+1. agent 컨테이너 ECR 푸시, EKS에 Deployment/ServiceAccount(IRSA)로 배포
+2. RDS에 `schema.sql` 적용 + 최소권한 DB 롤 생성 (지금은 마스터 계정 시크릿을 그대로 씀 — `Infra architecture.md` 보안 리뷰 섹션 참고)
 3. 다운스트림 워커(다운로드 → 파싱/청킹 → 임베딩) 개발
-4. Agent 서비스(로컬 컨테이너로 우선 개발, `search_filings` / `vector_search` / `calc_financial_ratio` 도구)
-5. AWS 사용 가능해지면 `terraform/`으로 전환
+4. 공시팀 파이프라인과 재무 Agent 간 연동 방식 확정
 
 팀 프로젝트 이름을 `financeagent`로 확정 (2026-10-13) — `terraform/envs/*/variables.tf`의 `project_name` 기본값도 이 이름으로 맞춰져 있다.

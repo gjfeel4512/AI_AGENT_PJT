@@ -1,7 +1,7 @@
 """dart_discover_filings
 
 Phase 0 파일럿 대상 기업들의 DART 공시를 조회해서 Kafka(dart.filings.discovered)로
-발행하는 DAG. 아키텍처 문서(claude.ai 프로젝트의 infra-architecture.md) 4장에서
+발행하는 DAG. 아키텍처 문서(저장소 루트의 Infra architecture.md) 4장에서
 설계한 4개 DAG 중 첫 번째(discover)와 두 번째(backfill) 역할을 겸한다 — Phase 0
 단계라 우선 하나로 합쳐두고, 스케일업 시점에 나눌 예정.
 

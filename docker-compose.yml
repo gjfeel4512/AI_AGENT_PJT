@@ -2,7 +2,7 @@ name: dartline-local
 
 # AWS를 아직 못 쓰는 동안, 나중에 Terraform으로 옮길 AWS 서비스들을 로컬에서 흉내 낸다.
 # S3 -> MinIO, MSK(Kafka) -> 로컬 Kafka(KRaft, 단일 브로커), RDS/OpenSearch(pgvector) -> 로컬 Postgres+pgvector,
-# MWAA -> 로컬 Airflow(Docker, LocalExecutor). 자세한 매핑은 infra-architecture.md 참고.
+# MWAA -> 로컬 Airflow(Docker, LocalExecutor). 자세한 매핑은 Infra architecture.md 참고.
 
 services:
   # --- Kafka (KRaft 모드, 단일 브로커. Zookeeper 불필요) ---

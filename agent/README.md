@@ -6,9 +6,12 @@ DART 사업보고서의 재무 데이터를 근거로 재무 수치를 조회·�
 
 ```
 agent/
-  finance_agent.py        # Claude 툴콜링 루프 + 시스템 프롬프트 (Agent 본체)
+  finance_agent.py        # 툴콜링 루프 + 시스템 프롬프트 (Agent 본체, LLM_PROVIDER로 공급자 전환)
+  llm_ollama.py            # 로컬 무료 LLM(Ollama) 어댑터
+  llm_bedrock.py           # AWS Bedrock(Amazon Nova Lite/Pro) 어댑터
   cli.py                  # 터미널에서 질문하는 진입점
   env.py                  # .env 로더
+  Dockerfile               # EKS 배포용 컨테이너 (requirements-agent.txt + agent/ + pipeline/)
   financial/
     dart_financials.py    # 기업명 검색, DART 주요계정 조회 (fnlttSinglAcnt.json)
     ratios.py             # 재무비율 계산 (순수 함수)
@@ -27,7 +30,8 @@ evals/financial_questions.json   # 평가 질문 세트 뼈대 (expected는 실�
 ```
 pip install -r requirements-agent.txt
 # .env에 DART_API_KEY 입력
-# LLM_PROVIDER=ollama(무료, 기본값)면 OLLAMA_MODEL만, =anthropic이면 ANTHROPIC_API_KEY도 입력
+# LLM_PROVIDER=ollama(무료, 기본값)면 OLLAMA_MODEL만, =anthropic이면 ANTHROPIC_API_KEY도,
+# =bedrock(AWS 배포용)이면 BEDROCK_MODEL_ID/BEDROCK_REGION(둘 다 기본값 있음)만 입력
 python -m pytest -q
 python -m agent.cli "삼성전자와 SK하이닉스의 최근 3개년 영업이익률을 비교해줘" -v
 ```
@@ -39,6 +43,7 @@ python -m agent.cli "삼성전자와 SK하이닉스의 최근 3개년 영업이�
 - `calc_financial_ratio`는 회사가 파일럿 종목(`pipeline/config/pilot_companies.py`, IT·자동차·2차전지·금융 4개 업종 x 10개=40개)에 속하면 같은 업종 다른 회사들의 평균을 `sector_avg_pct`로 같이 돌려준다. 파일럿 밖 회사는 업종 비교 없이 수치만 나온다 — 업종 목록을 늘리려면 그 파일만 수정.
 - 턴 횟수(`max_turns`) 말고 전체 실행시간도 예산으로 둔다(`max_seconds`, 기본 600초, `AGENT_MAX_SECONDS`로 조정). 로컬 CPU 모델은 질문이 복잡하면 턴당 수십초~분이 걸려서, 턴 수만으론 "너무 오래 걸리고 있다"를 못 잡기 때문.
 - 한 턴 안에서 도구를 몇 번까지 부를 수 있는지도 따로 제한한다(`max_tool_calls_per_turn`, 기본 10회, `AGENT_MAX_TOOL_CALLS_PER_TURN`로 조정). 로컬 모델이 같은 도구를 한 턴에 20번 넘게 중복 호출하는 걸 실제로 봐서 추가 — 턴 수 제한과는 별개 문제라 따로 막아야 한다. 한도를 넘으면 초과분은 실행하지 않고 "한도 초과" 에러를 돌려줘서 모델이 다음 턴에 스스로 조정하게 한다.
+- AWS 배포(`LLM_PROVIDER=bedrock`)는 Claude가 아니라 Amazon Nova Lite/Pro를 쓴다 — 이 계정 공유 IAM 정책에 `aws-marketplace:*`가 없어서 Claude-on-Bedrock은 `AccessDeniedException`으로 막혀있고(2026-10-13 확인), 1st-party 모델인 Nova는 Marketplace 구독이 필요 없어 바로 된다.
 
 ## 한계 (알고 쓰기)
 
