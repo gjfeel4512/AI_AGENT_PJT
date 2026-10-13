@@ -22,6 +22,10 @@ module "eks" {
   control_plane_security_group_id = module.network.eks_cluster_security_group_id
   kafka_security_group_id         = module.network.kafka_security_group_id
   vector_db_security_group_id     = module.network.vector_db_security_group_id
+
+  # 2026-10-13 보안 리뷰: 기본값(0.0.0.0/0)은 전체 인터넷에 열려있다는 뜻.
+  # 팀원 공인 IP를 알면 여기에 ["x.x.x.x/32", ...] 형태로 좁혀서 override할 것.
+  public_access_cidrs = var.eks_public_access_cidrs
 }
 
 module "vector_db" {

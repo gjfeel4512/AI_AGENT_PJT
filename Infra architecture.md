@@ -101,9 +101,15 @@ CloudWatch로 기본적인 인프라 지표(EKS 노드 상태, MSK 컨슈머 랙
 - **확정(모델 카드로 확인됨): Claude Sonnet 5는 in-region 직접 호출 자체가 없다.** 반드시 inference profile `us.anthropic.claude-sonnet-5`(Geo: US, 목적지 리전 us-east-1/us-east-2/us-west-1/us-west-2 중 하나로 라우팅됨)로만 호출 가능. IAM 정책 리소스는 inference profile ARN(`arn:aws:bedrock:us-west-1:<account-id>:inference-profile/us.anthropic.claude-sonnet-5`) + 목적지 리전들의 foundation-model ARN을 같이 허용해야 함. us-west-1이 소스 리전이어도 실제 추론은 다른 US 리전에서 일어날 수 있다는 뜻 — 데이터가 리전 밖(비-US)으로는 안 나가지만 "정확히 us-west-1에서만 처리"는 아님. 엄격한 리전 고정이 필요하면 이 자체가 재검토 대상.
 - RDS: `storage_encrypted=true`, `manage_master_user_password=true`, `publicly_accessible=false`, SSL 강제 — 기본값들이 전부 반대 방향이라 명시적으로 켜야 함
 - Terraform state: 지금 S3 백엔드가 주석 처리돼 있음(`provider.tf`) — 첫 apply 전에 암호화+버저닝된 S3 백엔드로 전환
-- EKS API 엔드포인트 기본값은 public + `0.0.0.0/0` — 팀 IP로 `public_access_cidrs` 제한 권장
+- ~~EKS API 엔드포인트 기본값은 public + `0.0.0.0/0` — 팀 IP로 `public_access_cidrs` 제한 권장~~ → `modules/eks`에 `public_access_cidrs` 변수 추가 완료(기본값은 아직 `0.0.0.0/0` 그대로, 팀원 공인 IP 확정되면 `envs/dev/variables.tf`의 `eks_public_access_cidrs`만 좁히면 됨 — 코드는 준비됐고 실제 IP 입력만 남음)
 - Fargate 프로파일은 `default` 네임스페이스가 아니라 전용 네임스페이스(예: `agent`)로
 - **us-west-1 전용 제약**: AZ가 2개뿐이고(a, c), 그중 AZ-ID `usw1-az2`는 EKS 클러스터 서브넷으로 못 씀(계정마다 letter↔AZ-ID 매핑이 달라 사전에 어떤 letter가 걸릴지 모름) — `terraform/modules/network/variables.tf`의 `azs` 기본값을 `["us-west-1a", "us-west-1c"]`로 바꿔둠. apply 시 `UnsupportedAvailabilityZoneException`이 나면 조합을 바꿀 것.
+
+### 보안 리뷰 결과 (2026-10-13, 커밋 자동 리뷰 - 미해결 1건)
+- ✅ **EKS 퍼블릭 엔드포인트 전체 개방** — 위에서 처리(`public_access_cidrs` 변수 추가, 기본값 변경은 팀 IP 확정 후).
+- ⚠️ **미해결: agent-service IRSA 역할이 RDS 마스터 계정 시크릿을 그대로 읽음.** `modules/vector-db`가 만드는 시크릿(`aws_secretsmanager_secret.db`)은 RDS 마스터 유저(admin) 자격증명이고, `modules/agent-service`의 IAM 정책은 그 시크릿 하나에만 `GetSecretValue`를 주고 있어 IAM 액션 자체는 최소지만, **내줄 수 있는 시크릿이 마스터 자격증명뿐이라 LLM 에이전트(프롬프트 인젝션에 노출될 수 있는 주체)가 DB 전체 관리자 권한을 들고 있는 셈.**
+  - 근본 원인: RDS를 Terraform에서 만들 때 마스터 유저만 만들었고, Agent 전용 최소권한 DB 롤(`agent_financial_cache`에만 SELECT/INSERT/UPDATE)은 아직 없음. 게다가 `pipeline/db/schema.sql`도 RDS에는 아직 한 번도 적용되지 않음(docker-compose 전용 auto-init이라 RDS는 빈 DB 상태).
+  - 해결 경로: EKS 클러스터(Fargate)가 이미 vector_db SG에서 5432 인바운드가 허용돼 있으므로, 별도 bastion 없이 **클러스터 안에서 1회성 Job(psql)으로** (1) `schema.sql` 적용 (2) `agent_app` 롤 생성 + 해당 테이블만 GRANT (3) 그 자격증명을 새 Secrets Manager 시크릿으로 저장 → `agent-service` IAM 정책의 `Resource`를 마스터 시크릿에서 이 새 시크릿으로 교체 (4) `pipeline/db.py`가 지금은 환경변수로 자격증명을 직접 받는데, 런타임에 Secrets Manager에서 읽어오도록 바꿔야 함. 범위가 있는 작업이라 다음 단계로 분리해둠(바로 처리 안 함).
 
 ### 비용 추정 (주의: 이 계정은 Pricing API 권한이 막혀 있어 실시간 조회 불가 — 일반 공개 요금 기준 어림값, 콘솔/Pricing Calculator로 재확인 필요)
 상시 가동(24/7) 기준 월 **$135~150** 선. EKS 컨트롤플레인 고정비($73/월)가 가장 큰 비중이라, **수업 세션 사이에 EKS를 destroy/재생성하는 것이 제일 효과적인 비용 절감 레버**다(RDS도 7일 이내는 stop 가능, 그 이상은 재시작 필요).

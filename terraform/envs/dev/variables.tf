@@ -15,3 +15,13 @@ variable "environment" {
   type        = string
   default     = "dev"
 }
+
+variable "eks_public_access_cidrs" {
+  description = <<-EOT
+    EKS API 서버 퍼블릭 엔드포인트 접근 허용 CIDR. 기본값은 0.0.0.0/0(전체 인터넷) -
+    2026-10-13 보안 리뷰에서 발견된 불필요하게 넓은 공격 표면. 팀원들의 실제 공인 IP를
+    알게 되면 ["x.x.x.x/32", ...] 형태로 좁혀서 override할 것.
+  EOT
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}

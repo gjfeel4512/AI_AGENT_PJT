@@ -45,6 +45,7 @@ resource "aws_eks_cluster" "this" {
     security_group_ids      = [var.control_plane_security_group_id]
     endpoint_private_access = true
     endpoint_public_access  = true # 수업/팀 테스트용 - kubectl 접근 편의, 운영 전환 시 false 검토
+    public_access_cidrs     = var.public_access_cidrs
   }
 
   depends_on = [aws_iam_role_policy_attachment.cluster]
