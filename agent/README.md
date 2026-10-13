@@ -7,7 +7,7 @@ DART 사업보고서의 재무 데이터를 근거로 재무 수치를 조회·�
 ```
 agent/
   finance_agent.py        # 툴콜링 루프 + 시스템 프롬프트 (Agent 본체, LLM_PROVIDER로 공급자 전환)
-  llm_ollama.py            # 로컬 무료 LLM(Ollama) 어댑터
+  llm_ollama.py            # 로컬 무료 LLM(Ollama) 어댑터 - 현재 안 씀 (2026-10-13~), Bedrock Nova로 통일
   llm_bedrock.py           # AWS Bedrock(Amazon Nova Lite/Pro) 어댑터
   cli.py                  # 터미널에서 질문하는 진입점
   env.py                  # .env 로더
@@ -39,8 +39,8 @@ embedding만 비어있는 행을 채우는 다음 단계만 담당 - `EMBEDDING_
 ```
 pip install -r requirements-agent.txt
 # .env에 DART_API_KEY 입력
-# LLM_PROVIDER=ollama(무료, 기본값)면 OLLAMA_MODEL만, =anthropic이면 ANTHROPIC_API_KEY도,
-# =bedrock(AWS 배포용)이면 BEDROCK_MODEL_ID/BEDROCK_REGION(둘 다 기본값 있음)만 입력
+# LLM_PROVIDER=bedrock(기본, AWS 자격증명 필요)이면 BEDROCK_MODEL_ID/BEDROCK_REGION(둘 다 기본값 있음)만,
+# =anthropic이면 ANTHROPIC_API_KEY도 입력. ollama는 현재 안 씀(2026-10-13~).
 python -m pytest -q
 python -m agent.cli "삼성전자와 SK하이닉스의 최근 3개년 영업이익률을 비교해줘" -v
 ```

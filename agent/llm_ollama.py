@@ -1,4 +1,6 @@
-"""로컬 Ollama를 Anthropic Messages API 모양(messages.create -> .content/.stop_reason)으로 감싼 어댑터.
+"""[현재 안 씀 (2026-10-13~) - AWS Bedrock Nova로 통일, finance_agent.py의 ollama 분기도 주석 처리됨]
+
+로컬 Ollama를 Anthropic Messages API 모양(messages.create -> .content/.stop_reason)으로 감싼 어댑터.
 
 FinancialAgent는 `llm.messages.create(...)`와 응답의 `stop_reason`/`content[].type/text/name/input/id`만 쓰므로,
 이 어댑터 하나만 있으면 finance_agent.py는 그대로 재사용된다. 무료로 로컬에서 돌리려면:

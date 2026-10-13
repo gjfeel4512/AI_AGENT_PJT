@@ -61,9 +61,10 @@ class FinancialAgent:
         self._llm = llm
         self.dart = dart
         self.provider = os.environ.get("LLM_PROVIDER", "anthropic")
-        if self.provider == "ollama":
-            self.model = model or os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
-        elif self.provider == "bedrock":
+        # ollama(로컬 무료 LLM)는 더이상 안 씀 (2026-10-13~) - AWS Bedrock Nova로 통일.
+        # if self.provider == "ollama":
+        #     self.model = model or os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
+        if self.provider == "bedrock":
             self.model = model or os.environ.get("BEDROCK_MODEL_ID", "us.amazon.nova-lite-v1:0")
         else:
             self.model = model or os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL)
@@ -78,11 +79,12 @@ class FinancialAgent:
     # 실제 실행 때만 SDK/서버 연결이 필요하도록 늦게 만든다 (테스트에서는 가짜를 주입)
     def _get_llm(self):
         if self._llm is None:
-            if self.provider == "ollama":
-                from agent.llm_ollama import OllamaLLM
-
-                self._llm = OllamaLLM(model=self.model)
-            elif self.provider == "bedrock":
+            # ollama(로컬 무료 LLM)는 더이상 안 씀 (2026-10-13~) - AWS Bedrock Nova로 통일.
+            # if self.provider == "ollama":
+            #     from agent.llm_ollama import OllamaLLM
+            #
+            #     self._llm = OllamaLLM(model=self.model)
+            if self.provider == "bedrock":
                 from agent.llm_bedrock import BedrockLLM
 
                 self._llm = BedrockLLM(model=self.model)
