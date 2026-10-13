@@ -27,7 +27,13 @@ output "vector_db_endpoint" {
 }
 
 output "vector_db_secret_arn" {
-  value = module.vector_db.secret_arn
+  description = "RDS 마스터 계정 시크릿 (DB 부트스트랩 1회성 Job에서만 사용)"
+  value       = module.vector_db.secret_arn
+}
+
+output "vector_db_agent_app_secret_arn" {
+  description = "agent-service가 실제로 쓰는 최소권한 롤(agent_app) 시크릿"
+  value       = module.vector_db.agent_app_secret_arn
 }
 
 output "agent_ecr_repository_url" {

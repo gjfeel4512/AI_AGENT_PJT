@@ -47,7 +47,7 @@ module "agent_service" {
 
   oidc_provider_arn    = module.eks.oidc_provider_arn
   oidc_provider_url    = module.eks.oidc_provider_url
-  vector_db_secret_arn = module.vector_db.secret_arn
+  vector_db_secret_arn = module.vector_db.agent_app_secret_arn # 최소권한 롤 전용 시크릿 (마스터 계정 아님)
 }
 
 # Kafka(MSK)/Airflow는 당분간 로컬 docker-compose에 남겨두기로 결정 (2026-10-13).

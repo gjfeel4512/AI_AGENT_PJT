@@ -105,11 +105,10 @@ CloudWatch로 기본적인 인프라 지표(EKS 노드 상태, MSK 컨슈머 랙
 - Fargate 프로파일은 `default` 네임스페이스가 아니라 전용 네임스페이스(예: `agent`)로
 - **us-west-1 전용 제약**: AZ가 2개뿐이고(a, c), 그중 AZ-ID `usw1-az2`는 EKS 클러스터 서브넷으로 못 씀(계정마다 letter↔AZ-ID 매핑이 달라 사전에 어떤 letter가 걸릴지 모름) — `terraform/modules/network/variables.tf`의 `azs` 기본값을 `["us-west-1a", "us-west-1c"]`로 바꿔둠. apply 시 `UnsupportedAvailabilityZoneException`이 나면 조합을 바꿀 것.
 
-### 보안 리뷰 결과 (2026-10-13, 커밋 자동 리뷰 - 미해결 1건)
-- ✅ **EKS 퍼블릭 엔드포인트 전체 개방** — 위에서 처리(`public_access_cidrs` 변수 추가, 기본값 변경은 팀 IP 확정 후).
-- ⚠️ **미해결: agent-service IRSA 역할이 RDS 마스터 계정 시크릿을 그대로 읽음.** `modules/vector-db`가 만드는 시크릿(`aws_secretsmanager_secret.db`)은 RDS 마스터 유저(admin) 자격증명이고, `modules/agent-service`의 IAM 정책은 그 시크릿 하나에만 `GetSecretValue`를 주고 있어 IAM 액션 자체는 최소지만, **내줄 수 있는 시크릿이 마스터 자격증명뿐이라 LLM 에이전트(프롬프트 인젝션에 노출될 수 있는 주체)가 DB 전체 관리자 권한을 들고 있는 셈.**
-  - 근본 원인: RDS를 Terraform에서 만들 때 마스터 유저만 만들었고, Agent 전용 최소권한 DB 롤(`agent_financial_cache`에만 SELECT/INSERT/UPDATE)은 아직 없음. 게다가 `pipeline/db/schema.sql`도 RDS에는 아직 한 번도 적용되지 않음(docker-compose 전용 auto-init이라 RDS는 빈 DB 상태).
-  - 해결 경로: EKS 클러스터(Fargate)가 이미 vector_db SG에서 5432 인바운드가 허용돼 있으므로, 별도 bastion 없이 **클러스터 안에서 1회성 Job(psql)으로** (1) `schema.sql` 적용 (2) `agent_app` 롤 생성 + 해당 테이블만 GRANT (3) 그 자격증명을 새 Secrets Manager 시크릿으로 저장 → `agent-service` IAM 정책의 `Resource`를 마스터 시크릿에서 이 새 시크릿으로 교체 (4) `pipeline/db.py`가 지금은 환경변수로 자격증명을 직접 받는데, 런타임에 Secrets Manager에서 읽어오도록 바꿔야 함. 범위가 있는 작업이라 다음 단계로 분리해둠(바로 처리 안 함).
+### 보안 리뷰 결과 (2026-10-13, 커밋 자동 리뷰 - 전부 해결)
+- ✅ **EKS 퍼블릭 엔드포인트 전체 개방** — `public_access_cidrs` 변수 추가(기본값 변경은 팀 IP 확정 후).
+- ✅ **agent-service IRSA 역할이 RDS 마스터 계정 시크릿을 그대로 읽던 문제 — 해결.** `modules/vector-db`에 `agent_app` 전용 비밀번호/시크릿(`aws_secretsmanager_secret.agent_app`)을 추가하고, `agent-service`의 IAM 정책 `Resource`를 마스터 시크릿에서 이 시크릿으로 교체. EKS 클러스터(Fargate) 안에서 1회성 `k8s/bootstrap-agent-db-job.yaml` Job(psql)으로 `agent_financial_cache` 테이블 생성 + `agent_app` 롤 생성 + `GRANT SELECT, INSERT, UPDATE`(DELETE는 안 줌, 캐시 로직에 안 필요)까지 실행 완료, 검증(SELECT/INSERT/UPDATE 성공, DELETE는 권한거부로 막힘 확인)하고 Job/Secret 정리함. `pipeline/db.py`의 `_connect()`는 `VECTOR_DB_SECRET_ARN` 환경변수가 있으면 Secrets Manager에서 자격증명을 읽음(EKS용), 없으면 기존 env var 방식(로컬 docker-compose 안 깨짐).
+- ⚠️ **실행 중 발견한 추가 이슈(보안 리뷰는 아니었지만 적어둠): Fargate-only EKS 클러스터는 CoreDNS용 Fargate 프로필이 없으면 클러스터 안 DNS 자체가 안 된다.** 기본 `default`/`agent` 네임스페이스만 매칭하는 Fargate 프로필로는 `kube-system`의 CoreDNS 파드가 영원히 `Pending`으로 멈춤(스케줄할 데가 없음) → RDS 호스트명도 못 찾음. `modules/eks`에 `kube-system`을 매칭하는 별도 Fargate 프로필(`aws_eks_fargate_profile.kube_system`)을 추가해서 해결(기존 프로필의 selector는 ForceNew라 분리). 참고: 이미 Pending으로 떠 있던 CoreDNS 파드는 프로필을 추가해도 재스케줄 안 됨(Fargate 스케줄링은 파드 생성 시점에만 적용) — `kubectl delete pod -n kube-system -l k8s-app=kube-dns`로 재생성해야 새 프로필을 탄다.
 
 ### 비용 추정 (주의: 이 계정은 Pricing API 권한이 막혀 있어 실시간 조회 불가 — 일반 공개 요금 기준 어림값, 콘솔/Pricing Calculator로 재확인 필요)
 상시 가동(24/7) 기준 월 **$135~150** 선. EKS 컨트롤플레인 고정비($73/월)가 가장 큰 비중이라, **수업 세션 사이에 EKS를 destroy/재생성하는 것이 제일 효과적인 비용 절감 레버**다(RDS도 7일 이내는 stop 가능, 그 이상은 재시작 필요).

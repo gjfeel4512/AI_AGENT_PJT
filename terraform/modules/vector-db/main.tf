@@ -20,6 +20,14 @@ resource "random_password" "db" {
   special = false # 커넥션 스트링/Secrets Manager JSON에서 이스케이프 이슈 피하려고 특수문자 제외
 }
 
+# agent_app: agent-service가 실제로 쓰는 최소권한 롤의 비밀번호.
+# 롤 자체(CREATE ROLE/GRANT)는 DB 접속이 필요해서 여기서 안 만들고, EKS 안에서 돌리는
+# 1회성 psql Job이 이 값으로 생성한다 (보안 리뷰: agent-service가 마스터 계정을 그대로 쓰던 문제 수정).
+resource "random_password" "agent_app" {
+  length  = 20
+  special = false
+}
+
 resource "aws_db_subnet_group" "this" {
   name       = "${local.name}-vector-db-subnet-group"
   subnet_ids = var.private_subnet_ids
@@ -65,6 +73,21 @@ resource "aws_secretsmanager_secret_version" "db" {
   secret_string = jsonencode({
     username = var.master_username
     password = random_password.db.result
+    host     = aws_db_instance.this.address
+    port     = aws_db_instance.this.port
+    dbname   = var.db_name
+  })
+}
+
+resource "aws_secretsmanager_secret" "agent_app" {
+  name = "${local.name}-vector-db-agent-app-credentials"
+}
+
+resource "aws_secretsmanager_secret_version" "agent_app" {
+  secret_id = aws_secretsmanager_secret.agent_app.id
+  secret_string = jsonencode({
+    username = "agent_app"
+    password = random_password.agent_app.result
     host     = aws_db_instance.this.address
     port     = aws_db_instance.this.port
     dbname   = var.db_name

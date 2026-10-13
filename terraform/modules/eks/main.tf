@@ -97,6 +97,20 @@ resource "aws_eks_fargate_profile" "default" {
   }
 }
 
+# CoreDNS는 kube-system 네임스페이스에 떠야 하는데, Fargate 클러스터는 이 네임스페이스를
+# 매칭하는 프로필이 없으면 그 파드들이 영원히 Pending이다(스케줄할 데가 없음) -> 클러스터 안
+# DNS 자체가 안 됨. selector는 ForceNew라 기존 default 프로필에 끼워넣는 대신 분리해서 추가.
+resource "aws_eks_fargate_profile" "kube_system" {
+  cluster_name           = aws_eks_cluster.this.name
+  fargate_profile_name   = "${local.name}-kube-system"
+  pod_execution_role_arn = aws_iam_role.fargate_pod_execution.arn
+  subnet_ids             = var.private_subnet_ids
+
+  selector {
+    namespace = "kube-system"
+  }
+}
+
 # --- Fargate 파드가 실제로 속하는 EKS 생성 SG에서 Kafka/벡터DB 인바운드 허용 ---
 
 resource "aws_security_group_rule" "kafka_from_eks_pods" {

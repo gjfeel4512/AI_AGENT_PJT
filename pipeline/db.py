@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 from contextlib import contextmanager
 from typing import Iterator, Optional
@@ -15,7 +16,25 @@ import psycopg2.extensions
 import psycopg2.extras
 
 
+def _creds_from_secrets_manager(secret_arn: str) -> dict:
+    """EKS(agent-service)에서는 자격증명을 env var 평문이 아니라 Secrets Manager에서 읽는다
+    (IRSA로만 접근 가능, Secrets Store CSI driver는 Fargate 미지원이라 SDK 직접 호출).
+    boto3는 로컬 Airflow 워커 이미지엔 안 깔려있어서, 이 경로를 안 쓰면 import조차 안 되게 지연 임포트."""
+    import boto3
+
+    client = boto3.client("secretsmanager")
+    secret = client.get_secret_value(SecretId=secret_arn)
+    return json.loads(secret["SecretString"])
+
+
 def _connect() -> psycopg2.extensions.connection:
+    secret_arn = os.environ.get("VECTOR_DB_SECRET_ARN")
+    if secret_arn:
+        creds = _creds_from_secrets_manager(secret_arn)
+        return psycopg2.connect(
+            host=creds["host"], port=int(creds["port"]), dbname=creds["dbname"],
+            user=creds["username"], password=creds["password"],
+        )
     return psycopg2.connect(
         host=os.environ.get("VECTOR_DB_HOST", "vector-db"),
         port=int(os.environ.get("VECTOR_DB_PORT", "5432")),

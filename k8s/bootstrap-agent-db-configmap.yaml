@@ -1,0 +1,26 @@
+# RDS에 agent_financial_cache 테이블 + 최소권한 agent_app 롤을 만드는 1회성 SQL.
+# 비밀번호는 여기 없음 - bootstrap-agent-db-job.yaml이 Secret에서 읽어 psql -v로 넘긴다.
+# 재실행해도 안전(멱등): 테이블은 IF NOT EXISTS, 롤은 있으면 비밀번호만 갱신.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bootstrap-agent-db-sql
+  namespace: default
+data:
+  bootstrap.sql: |
+    CREATE TABLE IF NOT EXISTS agent_financial_cache (
+        corp_code     CHAR(8) NOT NULL,
+        bsns_year     INT NOT NULL,
+        fs_type       TEXT NOT NULL,
+        payload       JSONB NOT NULL,
+        cached_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (corp_code, bsns_year, fs_type)
+    );
+
+    -- $do$ 블록(달러 인용) 안에서는 psql이 :'app_password'를 치환 안 해서 DROP+CREATE로 단순화.
+    -- agent_app은 테이블을 소유하지 않고 GRANT만 받으므로 DROP ROLE은 안전(권한만 같이 해제됨).
+    DROP ROLE IF EXISTS agent_app;
+    CREATE ROLE agent_app WITH LOGIN PASSWORD :'app_password';
+
+    GRANT USAGE ON SCHEMA public TO agent_app;
+    GRANT SELECT, INSERT, UPDATE ON agent_financial_cache TO agent_app;
