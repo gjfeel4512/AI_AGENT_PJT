@@ -12,5 +12,39 @@ module "network" {
   single_nat_gateway = true # dev는 비용 절약을 위해 NAT 1개만 사용
 }
 
-# 다음 모듈들(storage, kafka, eks, vector-db, airflow, agent-service)은
-# network 모듈의 output(vpc_id, private_subnet_ids 등)을 입력으로 받아 이어서 추가할 예정.
+module "eks" {
+  source = "../../modules/eks"
+
+  project_name = var.project_name
+  environment  = var.environment
+
+  private_subnet_ids              = module.network.private_subnet_ids
+  control_plane_security_group_id = module.network.eks_cluster_security_group_id
+  kafka_security_group_id         = module.network.kafka_security_group_id
+  vector_db_security_group_id     = module.network.vector_db_security_group_id
+}
+
+module "vector_db" {
+  source = "../../modules/vector-db"
+
+  project_name = var.project_name
+  environment  = var.environment
+
+  private_subnet_ids          = module.network.private_subnet_ids
+  vector_db_security_group_id = module.network.vector_db_security_group_id
+}
+
+module "agent_service" {
+  source = "../../modules/agent-service"
+
+  project_name = var.project_name
+  environment  = var.environment
+  aws_region   = var.aws_region
+
+  oidc_provider_arn    = module.eks.oidc_provider_arn
+  oidc_provider_url    = module.eks.oidc_provider_url
+  vector_db_secret_arn = module.vector_db.secret_arn
+}
+
+# Kafka(MSK)/Airflow는 당분간 로컬 docker-compose에 남겨두기로 결정 (2026-10-13).
+# 추후 MWAA/MSK로 옮길 때 이 파일에 모듈을 추가.

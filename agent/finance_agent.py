@@ -53,18 +53,24 @@ class FinancialAgent:
         model: Optional[str] = None,
         max_turns: int = 8,
         max_seconds: float = 600.0,
+        max_tool_calls_per_turn: int = 10,
     ):
         self._llm = llm
         self.dart = dart
         self.provider = os.environ.get("LLM_PROVIDER", "anthropic")
         if self.provider == "ollama":
             self.model = model or os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
+        elif self.provider == "bedrock":
+            self.model = model or os.environ.get("BEDROCK_MODEL_ID", "us.amazon.nova-lite-v1:0")
         else:
             self.model = model or os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL)
         self.max_turns = max_turns
         # 로컬 CPU 모델은 질문이 복잡해지면 턴당 수십초~분이 걸려서, 턴 횟수만으론
         # "오래 걸리고 있다"는 걸 못 잡는다 — 전체 실행시간도 같이 예산으로 둔다.
         self.max_seconds = float(os.environ.get("AGENT_MAX_SECONDS", max_seconds))
+        # 한 턴 안에서 모델이 도구를 몇 번 부르는지는 턴 횟수 제한과 별개 문제다 —
+        # 로컬 모델이 같은 도구를 한 턴에 수십 번 중복 호출하는 걸 봤어서 따로 막아둔다.
+        self.max_tool_calls_per_turn = int(os.environ.get("AGENT_MAX_TOOL_CALLS_PER_TURN", max_tool_calls_per_turn))
 
     # 실제 실행 때만 SDK/서버 연결이 필요하도록 늦게 만든다 (테스트에서는 가짜를 주입)
     def _get_llm(self):
@@ -73,6 +79,10 @@ class FinancialAgent:
                 from agent.llm_ollama import OllamaLLM
 
                 self._llm = OllamaLLM(model=self.model)
+            elif self.provider == "bedrock":
+                from agent.llm_bedrock import BedrockLLM
+
+                self._llm = BedrockLLM(model=self.model)
             else:
                 import anthropic
 
@@ -106,10 +116,18 @@ class FinancialAgent:
 
             messages.append({"role": "assistant", "content": response.content})
             tool_results = []
+            tool_use_count = 0
             for block in response.content:
                 if block.type != "tool_use":
                     continue
-                output = run_tool(dart, block.name, dict(block.input))
+                tool_use_count += 1
+                if tool_use_count > self.max_tool_calls_per_turn:
+                    output = {
+                        "error": f"이 턴에서 도구 호출 한도({self.max_tool_calls_per_turn}회)를 넘어 건너뛰었습니다.",
+                        "hint": "같은 도구를 반복 호출하지 말고, 이미 받은 결과를 바탕으로 답하거나 질문을 나눠서 다시 물어보세요.",
+                    }
+                else:
+                    output = run_tool(dart, block.name, dict(block.input))
                 failed = "error" in output
                 result.tool_calls.append({"name": block.name, "input": dict(block.input), "ok": not failed})
                 source = output.get("source") if isinstance(output, dict) else None

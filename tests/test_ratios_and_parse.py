@@ -1,6 +1,8 @@
+from unittest.mock import MagicMock, patch
+
 import pytest
 
-from agent.financial.dart_financials import parse_amount, parse_key_accounts
+from agent.financial.dart_financials import FS_CONSOLIDATED, FinancialClient, parse_amount, parse_key_accounts
 from agent.financial.ratios import compute_ratio
 from tests.conftest import make_rows
 
@@ -45,3 +47,39 @@ def test_compute_ratio_missing_or_zero_is_not_guessed():
 def test_compute_ratio_unknown_type():
     with pytest.raises(ValueError):
         compute_ratio("per", {})
+
+
+# --- fetch_key_accounts의 Postgres 캐시 계층 (DB는 항상 mock, 실제 연결 없음) -----------
+
+def _client_with_fake_dart():
+    client = FinancialClient(api_key="test-key")
+    fake_response = MagicMock()
+    fake_response.json.return_value = {"status": "000", "list": make_rows()}
+    client._get = MagicMock(return_value=fake_response)
+    return client
+
+
+def test_fetch_key_accounts_uses_db_cache_without_hitting_dart():
+    client = _client_with_fake_dart()
+    cached_payload = {"fs_div": "CFS", "rcept_no": "cached", "years": {"2024": {}}}
+    with patch("pipeline.db.get_cursor"), patch("pipeline.db.get_cached_accounts", return_value=cached_payload):
+        result = client.fetch_key_accounts("00000001", 2024, FS_CONSOLIDATED)
+    assert result == cached_payload
+    client._get.assert_not_called()
+
+
+def test_fetch_key_accounts_falls_back_to_dart_when_db_unavailable():
+    client = _client_with_fake_dart()
+    with patch("pipeline.db.get_cursor", side_effect=RuntimeError("DB 연결 실패")):
+        result = client.fetch_key_accounts("00000001", 2024, FS_CONSOLIDATED)
+    assert result["years"]["2024"]["revenue"] == 3_000_000
+    client._get.assert_called_once()
+
+
+def test_fetch_key_accounts_writes_db_cache_after_live_fetch():
+    client = _client_with_fake_dart()
+    with patch("pipeline.db.get_cursor"), \
+         patch("pipeline.db.get_cached_accounts", return_value=None), \
+         patch("pipeline.db.set_cached_accounts") as mock_set:
+        client.fetch_key_accounts("00000001", 2024, FS_CONSOLIDATED)
+    assert mock_set.called

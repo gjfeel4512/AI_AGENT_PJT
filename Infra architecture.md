@@ -72,6 +72,57 @@ CloudWatch로 기본적인 인프라 지표(EKS 노드 상태, MSK 컨슈머 랙
 ## 다음 결정 사항
 
 1. 팀 프로젝트 이름 최종 확정 (DartLine 추천)
-2. 벡터 DB 선택 (OpenSearch vs pgvector) — 파일럿 단계에서 성능/비용 비교 후 결정
-3. Airflow 운영 방식 (MWAA vs self-hosted) — 처음엔 MWAA 권장, 이후 어필 포인트로 전환 여부 논의
-4. Phase 0 파일럿 대상 업종/기업 선정
+2. ~~벡터 DB 선택~~ → **결정: pgvector(RDS PostgreSQL)**. 재무 Agent가 `agent_financial_cache` 테이블로 실사용 중 — OpenSearch는 채택 안 함(비용·용도 모두 과함).
+3. Airflow 운영 방식 — **결정: 1차 AWS 전환 범위에서 제외, 로컬 docker-compose 유지.** MWAA는 추후 별도 전환.
+4. ~~Phase 0 파일럿 대상 업종/기업 선정~~ → **결정: IT·자동차·2차전지·금융 4개 업종 x 10개 = 40개 종목** (`pipeline/config/pilot_companies.py`).
+
+## 10. 1차 AWS 전환 계획 (2026-10-13)
+
+재무 Agent 파트만 우선 AWS로 옮긴다. Kafka/MinIO/Airflow는 이번 범위에 포함하지 않고 로컬에 그대로 둔다.
+
+### 범위
+- **리전: us-west-1(N. California)** — 팀 결정. EKS·Bedrock(bedrock-runtime) 둘 다 이 리전에서 지원됨.
+- **재무 Agent**: EKS(Fargate 프로파일, 수업/팀 요구사항으로 EKS 고정) 위 Deployment로 컨테이너 배포, LLM은 Bedrock(Claude Sonnet 5)으로 전환
+- **벡터DB**: RDS PostgreSQL(db.t4g.micro, Single-AZ) + pgvector, 기존 `terraform/modules/network`의 `vector_db` 보안그룹/프라이빗 서브넷에 배치
+- **시크릿**: DART_API_KEY, RDS 마스터 비밀번호는 Secrets Manager + IRSA로 — `.tfvars`/평문 env 금지
+- AWS 계정: 수업/학교 제공 크레딧 계정(827913617635) — pricing:GetProducts 등 일부 권한이 이미 막혀 있는 잠금 계정이라, 이번 설계도 그 전제로 짰다
+
+### 네트워크 모듈에 필요한 수정 (기존 코드, 아직 안 고침)
+- `terraform/modules/network/main.tf:175-181` — OpenSearch용 443 인그레스 규칙은 죽은 코드, 삭제 필요(OpenSearch 안 씀)
+- `vector_db` SG의 5432 인그레스가 지금 커스텀 `eks_cluster` SG를 참조하는데, **순수 Fargate 클러스터는 이 SG를 안 쓰고 EKS가 자동 생성하는 cluster security group을 쓴다.** EKS 모듈에서 그 SG id를 가져와 별도 `aws_security_group_rule`로 다시 걸어야 함(순환 의존성 피하려고 network 모듈 안에서는 안 함)
+
+### 실제 확인 결과 (2026-10-13, CLI로 직접 검증)
+- **계정 정책 확인**: `DE-AI-Resource-Isolation-Policy`는 리소스별 격리가 아니라 **서비스 단위 광범위 허용(ec2/eks/rds/bedrock/iam/sts 등 `*`) + 리전 10개 제한**. `us-west-1` 포함. `iam:CreateOpenIDConnectProvider` 등 IRSA 필요 권한 전부 허용됨 — **IRSA는 블로커 아님.**
+- 이 계정은 **반 전체가 공유**하는 계정이라 IAM이 팀/학생별로 리소스를 막아주지 않음 — 다른 팀 리소스와 안 겹치게 네이밍/태깅(`project_name=financeagent` 등) 꼭 지킬 것.
+- **🚫 실제 블로커 발견: Claude(Anthropic) 계열은 이 계정에서 호출 자체가 막힌다.** `aws bedrock-runtime invoke-model`로 `us.anthropic.claude-sonnet-5` 직접 호출 시 `AccessDeniedException: ... aws-marketplace:ViewSubscriptions, aws-marketplace:Subscribe` 에러. 정책에 `aws-marketplace:*`가 없어서, Anthropic처럼 AWS Marketplace 구독이 필요한 3rd-party 모델은 전부 호출 불가. **관리자가 정책에 marketplace 권한을 추가해주지 않는 한 Claude-on-Bedrock은 이 계정에서 못 쓴다.**
+- **✅ 대안으로 Amazon 자체 모델(Nova)은 실제로 됨**: `us.amazon.nova-lite-v1:0`을 실제로 호출해서 정상 응답 받음(1st-party 모델이라 marketplace 구독 불필요). `us.amazon.nova-pro-v1:0`도 같은 이유로 될 것으로 예상(미검증, 더 비싸고 품질 높은 상위 모델).
+- **결정 필요**: (a) 강사/관리자에게 `aws-marketplace:ViewSubscriptions`/`Subscribe` 권한 추가를 요청해서 Claude를 계속 쓸지, (b) 지금 당장 되는 **Nova Lite/Pro로 전환**할지. 전자는 응답을 기다려야 하고, 후자는 바로 가능하지만 `agent/llm_bedrock.py` 어댑터를 Nova의 Converse API 응답 형식에 맞춰 짜야 함(Claude와 메시지 포맷이 다름).
+- Secrets Store CSI driver는 Fargate 미지원(DaemonSet 기반) → 앱 코드에서 IRSA + Secrets Manager SDK 직접 호출로 가야 함
+- **확정(모델 카드로 확인됨): Claude Sonnet 5는 in-region 직접 호출 자체가 없다.** 반드시 inference profile `us.anthropic.claude-sonnet-5`(Geo: US, 목적지 리전 us-east-1/us-east-2/us-west-1/us-west-2 중 하나로 라우팅됨)로만 호출 가능. IAM 정책 리소스는 inference profile ARN(`arn:aws:bedrock:us-west-1:<account-id>:inference-profile/us.anthropic.claude-sonnet-5`) + 목적지 리전들의 foundation-model ARN을 같이 허용해야 함. us-west-1이 소스 리전이어도 실제 추론은 다른 US 리전에서 일어날 수 있다는 뜻 — 데이터가 리전 밖(비-US)으로는 안 나가지만 "정확히 us-west-1에서만 처리"는 아님. 엄격한 리전 고정이 필요하면 이 자체가 재검토 대상.
+- RDS: `storage_encrypted=true`, `manage_master_user_password=true`, `publicly_accessible=false`, SSL 강제 — 기본값들이 전부 반대 방향이라 명시적으로 켜야 함
+- Terraform state: 지금 S3 백엔드가 주석 처리돼 있음(`provider.tf`) — 첫 apply 전에 암호화+버저닝된 S3 백엔드로 전환
+- EKS API 엔드포인트 기본값은 public + `0.0.0.0/0` — 팀 IP로 `public_access_cidrs` 제한 권장
+- Fargate 프로파일은 `default` 네임스페이스가 아니라 전용 네임스페이스(예: `agent`)로
+- **us-west-1 전용 제약**: AZ가 2개뿐이고(a, c), 그중 AZ-ID `usw1-az2`는 EKS 클러스터 서브넷으로 못 씀(계정마다 letter↔AZ-ID 매핑이 달라 사전에 어떤 letter가 걸릴지 모름) — `terraform/modules/network/variables.tf`의 `azs` 기본값을 `["us-west-1a", "us-west-1c"]`로 바꿔둠. apply 시 `UnsupportedAvailabilityZoneException`이 나면 조합을 바꿀 것.
+
+### 비용 추정 (주의: 이 계정은 Pricing API 권한이 막혀 있어 실시간 조회 불가 — 일반 공개 요금 기준 어림값, 콘솔/Pricing Calculator로 재확인 필요)
+상시 가동(24/7) 기준 월 **$135~150** 선. EKS 컨트롤플레인 고정비($73/월)가 가장 큰 비중이라, **수업 세션 사이에 EKS를 destroy/재생성하는 것이 제일 효과적인 비용 절감 레버**다(RDS도 7일 이내는 stop 가능, 그 이상은 재시작 필요).
+
+| 항목 | 월 추정 | 비고 |
+|---|---|---|
+| EKS 컨트롤플레인 | ~$73 | 리전 무관 고정 |
+| Fargate(Agent pod 1개, 상시) | ~$8-12 | 사용 패턴 보고 scale-to-0 고려 |
+| RDS db.t4g.micro + 스토리지 | ~$15-18 | 세션 사이 stop 가능 |
+| NAT Gateway(기존 스캐폴딩) | ~$32 | Bedrock은 VPC 엔드포인트 대신 NAT로(더 저렴) |
+| Bedrock(Nova Lite, 소규모 테스트) | 사용량 기반, ~$1-5 | Claude보다 1st-party라 더 저렴한 편. 막히면 Sonnet 5 기준 ~$5-15로 재추정 |
+| ECR + Secrets Manager | ~$2 | |
+
+### 다음 단계 (순서대로)
+1. ~~AWS 자격증명/리전 고정~~ 완료 (계정 827913617635 / de-ai-14, 리전 us-west-1)
+2. ~~IRSA 권한 확인~~ 완료 — 블로커 아님
+3. ~~Bedrock 모델 액세스 확인~~ 완료 — Claude는 marketplace 권한 때문에 막힘, Nova Lite는 실제 호출 성공. → **결정: Nova Lite/Pro로 전환.** `agent/llm_bedrock.py`는 Nova Converse API 포맷(`messages[].content[].text`, `inferenceConfig`)으로 구현.
+4. Terraform S3 백엔드 구성 (첫 apply 전 필수, 아직 안 함)
+5. `terraform/modules/network` 수정(죽은 OpenSearch 규칙 제거, vector_db SG가 EKS 자동 생성 SG를 참조하도록), `eks`/`vector-db`/`agent-service` 모듈 작성
+6. `agent/` Dockerfile 작성 + ECR 푸시
+7. `agent/llm_bedrock.py` 작성 — 기존 `llm_ollama.py`와 같은 패턴으로 Bedrock을 Anthropic 형식(`_Block`/`_Response`)으로 감싸는 어댑터. **3번 결정에 따라 Claude Converse API 포맷 또는 Nova Converse API 포맷 중 하나로 구현** (코드 작업, 인프라와 별도)
+8. `terraform apply` → 엔드투엔드 테스트 → 세션 종료 시 `terraform destroy`(EKS) / RDS stop 습관화

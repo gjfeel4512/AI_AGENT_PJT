@@ -12,6 +12,7 @@ from typing import Iterator, Optional
 
 import psycopg2
 import psycopg2.extensions
+import psycopg2.extras
 
 
 def _connect() -> psycopg2.extensions.connection:
@@ -87,3 +88,32 @@ def upsert_filing_discovered(
         (rcept_no, corp_code, report_nm, rcept_dt, pblntf_ty, pblntf_detail_ty),
     )
     return cur.rowcount == 1
+
+
+# --- 재무 Agent 캐시 (agent_financial_cache) ---------------------------------
+# 사업보고서 숫자는 공시되면 바뀌지 않으므로 TTL 없이 영구 캐시로 둔다.
+
+def get_cached_accounts(
+    cur: psycopg2.extensions.cursor, *, corp_code: str, bsns_year: int, fs_type: str
+) -> Optional[dict]:
+    cur.execute(
+        "SELECT payload FROM agent_financial_cache WHERE corp_code = %s AND bsns_year = %s AND fs_type = %s",
+        (corp_code, bsns_year, fs_type),
+    )
+    row = cur.fetchone()
+    return row[0] if row else None
+
+
+def set_cached_accounts(
+    cur: psycopg2.extensions.cursor, *, corp_code: str, bsns_year: int, fs_type: str, payload: dict
+) -> None:
+    cur.execute(
+        """
+        INSERT INTO agent_financial_cache (corp_code, bsns_year, fs_type, payload)
+        VALUES (%s, %s, %s, %s)
+        ON CONFLICT (corp_code, bsns_year, fs_type) DO UPDATE SET
+            payload = EXCLUDED.payload,
+            cached_at = now()
+        """,
+        (corp_code, bsns_year, fs_type, psycopg2.extras.Json(payload)),
+    )

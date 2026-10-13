@@ -14,6 +14,21 @@ def test_find_company_name_variants(fake_client):
     assert fake_client.find_company("없는회사") == []
 
 
+class HyundaiDecoyClient(FakeFinancialClient):
+    """'현대차'로 검색했을 때 이름이 겹치는 무관한 회사로 새지 않는지 확인하기 위한 가짜 클라이언트."""
+
+    def corp_index(self):
+        return [
+            CorpInfo("00005380", "현대자동차", "005380", "20250101"),
+            CorpInfo("00001500", "현대차증권", "001500", "20250101"),  # 이름만 겹치는 무관한 회사
+        ]
+
+
+def test_find_company_nickname_does_not_leak_to_unrelated_company():
+    candidates = HyundaiDecoyClient().find_company("현대차")
+    assert [c.corp_name for c in candidates] == ["현대자동차"]
+
+
 def test_ratio_tool_returns_three_years_with_source(fake_client):
     out = run_tool(fake_client, "calc_financial_ratio",
                    {"company": "테스트전자", "ratio_type": "operating_margin", "bsns_year": 2024})
@@ -117,3 +132,17 @@ def test_agent_stops_when_time_budget_exceeded(fake_client):
     result = FinancialAgent(llm=llm, dart=fake_client, max_seconds=0).ask("시간 초과 테스트")
     assert result.finished is False and "실행 시간" in result.answer
     assert llm.requests == []  # 시간 예산을 턴 시작 전에 체크하므로 LLM 호출 자체가 없어야 한다
+
+
+def test_agent_caps_tool_calls_within_a_single_turn(fake_client):
+    # 같은 도구를 한 턴에 5번 중복 호출 (한도 2) - 로컬 모델이 보였던 중복 호출 패턴 재현
+    flood = SimpleNamespace(stop_reason="tool_use", content=[
+        _tool_use(f"t{i}", "search_company", {"query": "테스트전자"}) for i in range(5)
+    ])
+    llm = ScriptedLLM([flood, SimpleNamespace(stop_reason="end_turn", content=[_text("완료")])])
+    result = FinancialAgent(llm=llm, dart=fake_client, max_tool_calls_per_turn=2).ask("중복 호출 테스트")
+
+    assert [c["ok"] for c in result.tool_calls] == [True, True, False, False, False]
+    second_request_tool_results = llm.requests[1]["messages"][-1]["content"]
+    assert sum(r["is_error"] for r in second_request_tool_results) == 3
+    assert "한도" in json.loads(second_request_tool_results[-1]["content"])["error"]

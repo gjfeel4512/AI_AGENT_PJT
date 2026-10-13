@@ -119,7 +119,9 @@ resource "aws_route_table_association" "private" {
 
 resource "aws_security_group" "eks_cluster" {
   name        = "${local.name}-eks-cluster-sg"
-  description = "EKS 클러스터 컨트롤플레인/노드 통신용"
+  # 주의: Fargate 파드는 이 SG가 아니라 EKS가 자동 생성하는 cluster_security_group_id에
+  # 속한다(파드 트래픽 허용은 eks 모듈에서 그 SG를 소스로 별도 처리). 이 SG는 컨트롤플레인 ENI 전용.
+  description = "EKS cluster control plane ENI additional security group" # GroupDescription: ASCII only (AWS API 제약)
   vpc_id      = aws_vpc.this.id
 
   egress {
@@ -136,16 +138,9 @@ resource "aws_security_group" "eks_cluster" {
 
 resource "aws_security_group" "kafka" {
   name        = "${local.name}-kafka-sg"
-  description = "MSK(Kafka) 브로커 접근용 - EKS 클러스터 SG에서만 인바운드 허용"
+  # 인바운드 규칙은 eks 모듈에서 EKS 자동 생성 cluster_security_group_id를 소스로 추가한다.
+  description = "MSK (Kafka) broker access security group" # GroupDescription: ASCII only (AWS API 제약)
   vpc_id      = aws_vpc.this.id
-
-  ingress {
-    description     = "EKS 워커/Airflow에서 Kafka 접근"
-    from_port       = 9092
-    to_port          = 9098
-    protocol        = "tcp"
-    security_groups = [aws_security_group.eks_cluster.id]
-  }
 
   egress {
     from_port   = 0
@@ -161,24 +156,10 @@ resource "aws_security_group" "kafka" {
 
 resource "aws_security_group" "vector_db" {
   name        = "${local.name}-vector-db-sg"
-  description = "벡터DB(OpenSearch/RDS) 접근용 - EKS 클러스터 SG에서만 인바운드 허용"
+  # 인바운드 규칙은 eks 모듈에서 EKS 자동 생성 cluster_security_group_id를 소스로 추가한다.
+  # OpenSearch는 안 쓰기로 결정해 443 규칙은 뺐다 (RDS Postgres 5432만 사용).
+  description = "Vector DB (RDS Postgres + pgvector) access security group" # GroupDescription: ASCII only (AWS API 제약)
   vpc_id      = aws_vpc.this.id
-
-  ingress {
-    description     = "EKS 워커/Agent 서비스에서 벡터DB 접근"
-    from_port       = 5432
-    to_port         = 5432
-    protocol        = "tcp"
-    security_groups = [aws_security_group.eks_cluster.id]
-  }
-
-  ingress {
-    description     = "EKS 워커/Agent 서비스에서 OpenSearch 접근"
-    from_port       = 443
-    to_port         = 443
-    protocol        = "tcp"
-    security_groups = [aws_security_group.eks_cluster.id]
-  }
 
   egress {
     from_port   = 0

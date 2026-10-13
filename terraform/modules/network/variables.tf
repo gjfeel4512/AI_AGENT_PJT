@@ -15,9 +15,15 @@ variable "vpc_cidr" {
 }
 
 variable "azs" {
-  description = "사용할 가용영역(AZ) 목록. 2개 이상 권장 (EKS/MSK 멀티 AZ 요건)"
+  description = <<-EOT
+    사용할 가용영역(AZ) 목록. 2개 이상 권장 (EKS/MSK 멀티 AZ 요건).
+    us-west-1은 AZ가 2개뿐이고(a, c — b는 대부분 계정에 없음), 그중 AZ-ID usw1-az2는
+    EKS 클러스터 서브넷으로 쓸 수 없다는 제약이 있다(AWS 계정마다 letter<->AZ-ID 매핑이
+    달라서 미리 어떤 letter가 걸릴지 특정할 수 없음). terraform apply 시
+    UnsupportedAvailabilityZoneException이 나면 이 목록의 AZ를 다른 조합으로 바꿀 것.
+  EOT
   type        = list(string)
-  default     = ["ap-northeast-2a", "ap-northeast-2c"]
+  default     = ["us-west-1a", "us-west-1c"]
 }
 
 variable "public_subnet_cidrs" {

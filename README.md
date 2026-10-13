@@ -87,4 +87,4 @@ AI_AGENT_PJT/
 4. Agent 서비스(로컬 컨테이너로 우선 개발, `search_filings` / `vector_search` / `calc_financial_ratio` 도구)
 5. AWS 사용 가능해지면 `terraform/`으로 전환
 
-팀 프로젝트 이름이 확정되면 이 저장소 이름과 `terraform/envs/*/variables.tf`의 `project_name` 기본값을 그 이름으로 바꾸는 걸 권장한다 (현재는 저장소 이름을 그대로 `aiagentpjt`로 임시 사용 중).
+팀 프로젝트 이름을 `financeagent`로 확정 (2026-10-13) — `terraform/envs/*/variables.tf`의 `project_name` 기본값도 이 이름으로 맞춰져 있다.

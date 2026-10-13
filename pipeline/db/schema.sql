@@ -101,3 +101,16 @@ CREATE TABLE IF NOT EXISTS financial_ratios (
     calculated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (corp_code, fiscal_year, ratio_type)
 );
+
+-- 6) 재무 Agent 전용 캐시. fetch_key_accounts()의 반환값(JSON)을 그대로 저장한다.
+--    위 financial_statements/financial_ratios는 filings(FK)가 먼저 있어야 하는 파이프라인
+--    운영 테이블이라, 공시 메타데이터 없이 DART 숫자만 바로 받아오는 Agent 쪽에는 안 맞는다.
+--    사업보고서 숫자는 한번 공시되면 바뀌지 않으므로 TTL 없이 영구 캐시로 둔다.
+CREATE TABLE IF NOT EXISTS agent_financial_cache (
+    corp_code     CHAR(8) NOT NULL,
+    bsns_year     INT NOT NULL,
+    fs_type       TEXT NOT NULL,                    -- 요청한 'consolidated' | 'separate'
+    payload       JSONB NOT NULL,                   -- fetch_key_accounts() 반환값 그대로
+    cached_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (corp_code, bsns_year, fs_type)
+);

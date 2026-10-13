@@ -38,6 +38,12 @@ ACCOUNT_ALIASES: dict[str, list[str]] = {
 # DART에는 영문 약칭이 한글로 등록된 회사가 많다 (예: SK하이닉스 -> 에스케이하이닉스)
 _PREFIX_ALIASES = (("SK", "에스케이"), ("LG", "엘지"))
 
+# 흔히 쓰는 줄임말이 DART 등록명과 달라서, substring 매칭이 엉뚱한 회사(예: 현대차증권)로
+# 새는 경우가 있다. exact-match 단계에서 먼저 걸리도록 등록명을 추가 변형으로 넣어준다.
+_NICKNAME_ALIASES = {
+    "현대차": "현대자동차",
+}
+
 
 class NoDataError(RuntimeError):
     """해당 연도의 사업보고서 재무 데이터가 없을 때."""
@@ -69,6 +75,8 @@ def _norm(text: str) -> str:
 
 def _name_variants(query: str) -> list[str]:
     variants = [query]
+    if query in _NICKNAME_ALIASES:
+        variants.append(_NICKNAME_ALIASES[query])
     upper = query.upper()
     for short, full in _PREFIX_ALIASES:
         if upper.startswith(short):
@@ -149,10 +157,19 @@ class FinancialClient(DartClient):
 
     # --- 재무 주요계정 ---------------------------------------------------
     def fetch_key_accounts(self, corp_code: str, bsns_year: int, fs_div: str = FS_CONSOLIDATED) -> dict:
-        """사업보고서 기준 주요계정 3개년치를 조회한다 (같은 요청은 메모리에 캐시)."""
+        """사업보고서 기준 주요계정 3개년치를 조회한다.
+        메모리 캐시 -> Postgres 캐시(agent_financial_cache) -> DART 실시간 호출 순으로 찾는다.
+        사업보고서 숫자는 공시 후 안 바뀌므로 한번 받으면 영구 캐시해도 된다.
+        DB가 안 떠 있어도(docker-compose 미기동 등) 조용히 실시간 호출로 넘어간다."""
         cache_key = (corp_code, bsns_year, fs_div)
         if cache_key in self._accounts_cache:
             return self._accounts_cache[cache_key]
+
+        cached = self._read_db_cache(corp_code, bsns_year, fs_div)
+        if cached is not None:
+            self._accounts_cache[cache_key] = cached
+            return cached
+
         data = self._get(
             "fnlttSinglAcnt.json",
             corp_code=corp_code,
@@ -166,4 +183,24 @@ class FinancialClient(DartClient):
             raise DartApiError(f"DART API 오류 status={status} message={data.get('message')}")
         result = parse_key_accounts(data.get("list", []), bsns_year, fs_div)
         self._accounts_cache[cache_key] = result
+        self._write_db_cache(corp_code, bsns_year, fs_div, result)
         return result
+
+    def _read_db_cache(self, corp_code: str, bsns_year: int, fs_div: str) -> Optional[dict]:
+        try:
+            from pipeline.db import get_cached_accounts, get_cursor
+
+            with get_cursor() as cur:
+                return get_cached_accounts(cur, corp_code=corp_code, bsns_year=bsns_year, fs_type=fs_div)
+        except Exception:
+            logger.debug("Postgres 캐시 조회 실패 - 실시간 호출로 진행", exc_info=True)
+            return None
+
+    def _write_db_cache(self, corp_code: str, bsns_year: int, fs_div: str, result: dict) -> None:
+        try:
+            from pipeline.db import get_cursor, set_cached_accounts
+
+            with get_cursor(commit=True) as cur:
+                set_cached_accounts(cur, corp_code=corp_code, bsns_year=bsns_year, fs_type=fs_div, payload=result)
+        except Exception:
+            logger.debug("Postgres 캐시 저장 실패 - 무시하고 계속", exc_info=True)

@@ -1,0 +1,119 @@
+# EKS 모듈 (Fargate-only, 노드그룹 없음)
+#
+# 주의: EKS Fargate 파드는 vpc_config.security_group_ids로 넘긴 커스텀 SG에
+# 속하지 않는다. 컨트롤플레인 ENI에만 붙고, 파드 ENI는 EKS가 클러스터 생성 시
+# 자동으로 만드는 cluster_security_group_id에 속한다. 그래서 Kafka/벡터DB 인바운드는
+# 그 자동 생성 SG를 소스로 별도 aws_security_group_rule로 열어준다.
+
+terraform {
+  required_providers {
+    tls = {
+      source = "hashicorp/tls"
+    }
+  }
+}
+
+locals {
+  name = "${var.project_name}-${var.environment}"
+}
+
+resource "aws_iam_role" "cluster" {
+  name = "${local.name}-eks-cluster-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "eks.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "cluster" {
+  role       = aws_iam_role.cluster.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
+}
+
+resource "aws_eks_cluster" "this" {
+  name     = "${local.name}-eks"
+  role_arn = aws_iam_role.cluster.arn
+  version  = var.kubernetes_version
+
+  vpc_config {
+    subnet_ids              = var.private_subnet_ids
+    security_group_ids      = [var.control_plane_security_group_id]
+    endpoint_private_access = true
+    endpoint_public_access  = true # 수업/팀 테스트용 - kubectl 접근 편의, 운영 전환 시 false 검토
+  }
+
+  depends_on = [aws_iam_role_policy_attachment.cluster]
+}
+
+# --- IRSA용 OIDC 공급자 ---
+
+data "tls_certificate" "cluster" {
+  url = aws_eks_cluster.this.identity[0].oidc[0].issuer
+}
+
+resource "aws_iam_openid_connect_provider" "this" {
+  url             = aws_eks_cluster.this.identity[0].oidc[0].issuer
+  client_id_list  = ["sts.amazonaws.com"]
+  thumbprint_list = [data.tls_certificate.cluster.certificates[0].sha1_fingerprint]
+}
+
+# --- Fargate ---
+
+resource "aws_iam_role" "fargate_pod_execution" {
+  name = "${local.name}-eks-fargate-pod-execution-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "eks-fargate-pods.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "fargate_pod_execution" {
+  role       = aws_iam_role.fargate_pod_execution.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSFargatePodExecutionRolePolicy"
+}
+
+resource "aws_eks_fargate_profile" "default" {
+  cluster_name           = aws_eks_cluster.this.name
+  fargate_profile_name   = "${local.name}-default"
+  pod_execution_role_arn = aws_iam_role.fargate_pod_execution.arn
+  subnet_ids             = var.private_subnet_ids
+
+  dynamic "selector" {
+    for_each = var.fargate_namespaces
+    content {
+      namespace = selector.value
+    }
+  }
+}
+
+# --- Fargate 파드가 실제로 속하는 EKS 생성 SG에서 Kafka/벡터DB 인바운드 허용 ---
+
+resource "aws_security_group_rule" "kafka_from_eks_pods" {
+  type                     = "ingress"
+  description              = "Kafka access from EKS Fargate pods (Airflow/Agent)"
+  from_port                = 9092
+  to_port                  = 9098
+  protocol                 = "tcp"
+  security_group_id        = var.kafka_security_group_id
+  source_security_group_id = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
+}
+
+resource "aws_security_group_rule" "vector_db_from_eks_pods" {
+  type                     = "ingress"
+  description              = "Vector DB (RDS Postgres) access from EKS Fargate pods (Agent service)"
+  from_port                = 5432
+  to_port                  = 5432
+  protocol                 = "tcp"
+  security_group_id        = var.vector_db_security_group_id
+  source_security_group_id = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
+}
