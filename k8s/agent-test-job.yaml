@@ -1,0 +1,28 @@
+# 첫 엔드투엔드 실동작 확인용 1회성 Job. agent/cli.py가 질문 하나 받고 답하면 끝나는
+# one-shot 프로그램이라 Deployment가 아니라 Job을 쓴다(재시작 루프가 맞지 않음).
+# DART_API_KEY는 여기 없음 - 실행 전에 Secret을 먼저 만들어야 한다:
+#   kubectl create secret generic agent-dart-api-key -n agent --from-literal=DART_API_KEY=<key>
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agent-test
+  namespace: agent
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: agent-service
+      restartPolicy: Never
+      containers:
+        - name: agent
+          image: 827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-agent:latest
+          args: ["삼성전자의 최근 영업이익률 알려줘", "-v"]
+          env:
+            - name: LLM_PROVIDER
+              value: bedrock
+            - name: BEDROCK_REGION
+              value: us-west-1
+            - name: VECTOR_DB_SECRET_ARN
+              value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-vector-db-agent-app-credentials-aXB2qa
+            - name: DART_API_KEY
+              valueFrom: { secretKeyRef: { name: agent-dart-api-key, key: DART_API_KEY } }
