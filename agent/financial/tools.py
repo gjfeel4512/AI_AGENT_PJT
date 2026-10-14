@@ -1,4 +1,5 @@
-"""재무 Agent가 호출하는 도구 4개: 기업 검색 / 재무제표 조회 / 재무비율 계산(+업종 이상치 탐지) / 공시 원문 검색.
+"""재무 Agent가 호출하는 도구 5개: 기업 검색 / 재무제표 조회(+성장률) / 재무비율 계산(+업종 이상치 탐지/순위/듀폰 분해) /
+다변량 이상치 탐지(IsolationForest) / 공시 원문 검색.
 
 각 도구는 항상 dict를 돌려준다. 실패해도 예외를 던지지 않고 {"error": ..., "hint": ...}를 돌려줘서,
 Agent가 오류를 읽고 스스로 다시 시도(예: 이전 연도로 재조회)할 수 있게 한다.
@@ -17,7 +18,9 @@ from agent.financial.dart_financials import (
     FinancialClient,
     NoDataError,
 )
-from agent.financial.ratios import RATIOS, compute_ratio
+from agent.financial.anomaly_ml import SUPPORTED_SECTORS as ML_SUPPORTED_SECTORS
+from agent.financial.anomaly_ml import detect_multivariate_anomaly
+from agent.financial.ratios import RATIOS, compute_dupont, compute_growth, compute_ratio
 from pipeline.config.pilot_companies import PILOT_COMPANIES
 from pipeline.dart_client import DartApiError
 
@@ -45,7 +48,8 @@ TOOLS: list[dict] = [
         "name": "get_financial_statements",
         "description": (
             "사업보고서 기준 주요 재무계정(매출액, 영업이익, 당기순이익, 자산·부채·자본총계, 유동자산·유동부채)을 "
-            "조회한다. bsns_year를 기준으로 당기·전기·전전기 3개년 값이 함께 온다. 금액 단위는 원."
+            "조회한다. bsns_year를 기준으로 당기·전기·전전기 3개년 값이 함께 온다. 금액 단위는 원. "
+            "매출액/영업이익의 전년대비 성장률(growth.yoy_pct)과 3개년 CAGR(growth.cagr_pct)도 같이 돌려준다."
         ),
         "input_schema": {
             "type": "object",
@@ -79,8 +83,10 @@ TOOLS: list[dict] = [
             "재무비율을 3개년치 계산한다. 숫자 계산은 직접 하지 말고 반드시 이 도구를 쓴다. "
             "지원 비율: " + ", ".join(f"{k}({v[0]})" for k, v in RATIOS.items()) + ". "
             "파일럿 종목(IT·제조·금융, pipeline.config.pilot_companies)에 속한 회사면 같은 업종 "
-            "다른 회사들의 bsns_year 기준 평균도 sector_avg_pct로 같이 돌려준다. "
-            "업종 내 표준편차 기준으로 z-score가 2 넘게 벗어나면 anomaly.is_anomaly=true로 표시한다."
+            "다른 회사들의 bsns_year 기준 평균도 sector_avg_pct로, 업종 내 순위/상위 몇 %인지도 "
+            "sector_rank로 같이 돌려준다. 업종 내 표준편차 기준으로 z-score가 2 넘게 벗어나면 "
+            "anomaly.is_anomaly=true로 표시한다. ratio_type=roe면 결과 각 연도에 듀폰 분해"
+            "(순이익률×자산회전율×레버리지=ROE)도 dupont로 같이 온다."
         ),
         "input_schema": {
             "type": "object",
@@ -91,6 +97,25 @@ TOOLS: list[dict] = [
                 "fs_type": {"type": "string", "enum": ["consolidated", "separate"], "description": "기본값 consolidated(연결)"},
             },
             "required": ["company", "ratio_type", "bsns_year"],
+        },
+    },
+    {
+        "name": "detect_financial_anomaly",
+        "description": (
+            "calc_financial_ratio의 anomaly(z-score)는 비율 1개만 보지만, 이 도구는 영업이익률·"
+            "순이익률·ROE·ROA·부채비율·유동비율 6개를 동시에 보고 업종 10개년 피어 데이터로 학습한 "
+            "IsolationForest로 '전반적으로 이례적인 프로필'인지 판정한다. "
+            f"IT·자동차·2차전지 파일럿 종목만 지원한다({', '.join(sorted(ML_SUPPORTED_SECTORS))}) - "
+            "금융 업종은 DART API가 2022년 이전 데이터를 안 줘서 10개년 패널을 못 만들어 지원하지 않는다. "
+            "응답에 note가 있으면(지원 안 되는 업종/비파일럿 종목/데이터 부족) 그 이유를 그대로 전달한다."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "company": {"type": "string", "description": "회사명 또는 종목코드 (IT·자동차·2차전지 파일럿 종목만)"},
+                "bsns_year": {"type": "integer", "description": "사업연도"},
+            },
+            "required": ["company", "bsns_year"],
         },
     },
 ]
@@ -156,6 +181,7 @@ def get_financial_statements(client: FinancialClient, company: str, bsns_year: i
         "fs_type": _FS_LABEL[data["fs_div"]],
         "unit": "원",
         "years": data["years"],
+        "growth": compute_growth(data["years"]),
         "source": _source(data["rcept_no"]),
     }
 
@@ -188,6 +214,7 @@ def _sector_average_pct(
         "value_pct": round(sum(values) / len(values), 2),
         "sample_size": len(values),
         "stdev": round(statistics.stdev(values), 4) if len(values) >= 2 else None,
+        "values": values,  # 순위/백분위 계산용 - 최종 출력에는 안 넣음
     }
 
 
@@ -207,6 +234,17 @@ def _detect_anomaly(value_pct: Optional[float], sector_avg: dict) -> Optional[di
     return result
 
 
+def _sector_rank(value_pct: Optional[float], peer_values: list[float]) -> Optional[dict]:
+    """같은 업종(자신 포함) 내에서 값이 몇 위/상위 몇 %인지. 수치가 클수록 상위로 매긴다 -
+    부채비율처럼 낮을수록 좋은 지표의 "좋다/나쁘다" 해석은 여기서 하지 않는다."""
+    if value_pct is None or not peer_values:
+        return None
+    all_values = sorted(peer_values + [value_pct], reverse=True)
+    rank = all_values.index(value_pct) + 1
+    total = len(all_values)
+    return {"rank": rank, "of": total, "percentile_top_pct": round(rank / total * 100, 1)}
+
+
 def calc_financial_ratio(
     client: FinancialClient, company: str, ratio_type: str, bsns_year: int, fs_type: str = "consolidated"
 ) -> dict:
@@ -218,7 +256,12 @@ def calc_financial_ratio(
     results = []
     for year in sorted(data["years"]):
         item = compute_ratio(ratio_type, data["years"][year])
-        results.append({"year": year, **{k: item[k] for k in ("value_pct", "inputs") if k in item}, **({"note": item["note"]} if "note" in item else {})})
+        year_result = {"year": year, **{k: item[k] for k in ("value_pct", "inputs") if k in item}, **({"note": item["note"]} if "note" in item else {})}
+        if ratio_type == "roe":
+            dupont = compute_dupont(data["years"][year])
+            if dupont:
+                year_result["dupont"] = dupont
+        results.append(year_result)
     sample = compute_ratio(ratio_type, next(iter(data["years"].values())))
     out = {
         "company": corp.corp_name,
@@ -240,7 +283,33 @@ def calc_financial_ratio(
             anomaly = _detect_anomaly(sample["value_pct"], avg)
             if anomaly:
                 out["anomaly"] = anomaly
+            rank = _sector_rank(sample["value_pct"], avg["values"])
+            if rank:
+                out["sector_rank"] = rank
     return out
+
+
+def detect_financial_anomaly(client: FinancialClient, company: str, bsns_year: int) -> dict:
+    corp, error = _resolve_company(client, company)
+    if error:
+        return error
+    sector = _SECTOR_BY_STOCK.get(corp.stock_code)
+    if sector not in ML_SUPPORTED_SECTORS:
+        return {
+            "company": corp.corp_name,
+            "stock_code": corp.stock_code,
+            "note": (
+                f"'{sector}' 업종은 지원하지 않습니다." if sector else f"'{corp.corp_name}'은 파일럿 종목이 아닙니다."
+            ) + f" IT·자동차·2차전지 파일럿 종목만 가능합니다({', '.join(sorted(ML_SUPPORTED_SECTORS))}).",
+        }
+    result = detect_multivariate_anomaly(client, sector, corp.stock_code, int(bsns_year))
+    if result is None:
+        return {
+            "company": corp.corp_name,
+            "stock_code": corp.stock_code,
+            "note": "해당 연도 데이터가 없거나 업종 내 샘플이 부족해 판정할 수 없습니다.",
+        }
+    return {"company": corp.corp_name, "stock_code": corp.stock_code, "sector": sector, **result}
 
 
 def vector_search(query: str, top_k: int = 5) -> dict:
@@ -280,6 +349,8 @@ def run_tool(client: FinancialClient, name: str, args: dict) -> dict:
             return calc_financial_ratio(
                 client, args["company"], args["ratio_type"], args["bsns_year"], args.get("fs_type", "consolidated")
             )
+        if name == "detect_financial_anomaly":
+            return detect_financial_anomaly(client, args["company"], args["bsns_year"])
         if name == "vector_search":
             return vector_search(args["query"], args.get("top_k", 5))
         return {"error": f"알 수 없는 도구입니다: {name}"}

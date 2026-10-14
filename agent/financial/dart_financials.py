@@ -186,6 +186,27 @@ class FinancialClient(DartClient):
         self._write_db_cache(corp_code, bsns_year, fs_div, result)
         return result
 
+    def fetch_key_accounts_range(
+        self, corp_code: str, latest_year: int, num_years: int = 10, fs_div: str = FS_CONSOLIDATED
+    ) -> dict[str, dict]:
+        """latest_year부터 과거 num_years개년치를 모은다.
+
+        fnlttSinglAcnt.json은 한 번 호출로 당기/전기/전전기 3개년이 같이 오므로, bsns_year를
+        3씩 건너뛰며 호출하면 적은 호출 수로 여러 해를 채울 수 있다. 상장 전이라 특정 call_year에
+        보고서가 없으면 NoDataError가 나는데, 그 호출이 커버하던 3개년(당기/전기/전전기)이
+        통째로 빠지고 나머지 호출의 연도는 그대로 돌아간다."""
+        oldest_year = latest_year - num_years + 1
+        years: dict[str, dict] = {}
+        for call_year in range(latest_year, oldest_year - 1, -3):
+            try:
+                result = self.fetch_key_accounts(corp_code, call_year, fs_div)
+            except NoDataError:
+                continue
+            for year, accounts in result["years"].items():
+                if int(year) >= oldest_year:
+                    years[year] = accounts
+        return years
+
     def _read_db_cache(self, corp_code: str, bsns_year: int, fs_div: str) -> Optional[dict]:
         try:
             from pipeline.db import get_cached_accounts, get_cursor

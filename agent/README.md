@@ -13,9 +13,12 @@ agent/
   env.py                  # .env 로더
   Dockerfile               # EKS 배포용 컨테이너 (requirements-agent.txt + agent/ + pipeline/)
   financial/
-    dart_financials.py    # 기업명 검색, DART 주요계정 조회 (fnlttSinglAcnt.json)
+    dart_financials.py    # 기업명 검색, DART 주요계정 조회 (fnlttSinglAcnt.json, 10개년 조회도 지원)
     ratios.py             # 재무비율 계산 (순수 함수)
-    tools.py              # Agent가 호출하는 도구 4개 + 스키마
+    anomaly_ml.py          # 업종 10개년 패널로 IsolationForest 다변량 이상치 탐지
+    tools.py              # Agent가 호출하는 도구 5개 + 스키마
+scripts/
+  collect_10yr_history.py  # 파일럿 40개사 10개년 데이터 결측 여부 확인용 1회성 진단 스크립트
 pipeline/
   chunking.py              # 텍스트 청킹 (순수 함수)
   embeddings.py             # 임베딩 생성 (EMBEDDING_PROVIDER: local/bedrock)
@@ -24,7 +27,7 @@ tests/                    # 네트워크 없이 도는 단위 테스트 (가짜 
 evals/financial_questions.json   # 평가 질문 세트 뼈대 (expected는 실제 값으로 채울 것)
 ```
 
-도구: `search_company`, `get_financial_statements`, `calc_financial_ratio`, `vector_search`.
+도구: `search_company`, `get_financial_statements`, `calc_financial_ratio`, `detect_financial_anomaly`, `vector_search`.
 `vector_search`는 `document_chunks`(공시 원문 텍스트+임베딩)를 코사인 거리로 검색한다 - 다만 공시
 원문을 다운로드/파싱해서 `content`를 채우는 워커가 아직 없어서 지금은 항상 빈 결과를 돌려준다
 (DB 에러가 아니라 "아직 자료 없음"으로 처리). `pipeline/embed_chunks.py`는 content가 이미 있고
@@ -51,6 +54,9 @@ python -m agent.cli "삼성전자와 SK하이닉스의 최근 3개년 영업이�
 - 두 회사 이상 비교는 회사별로 각각 도구를 호출한 뒤 Agent가 표로 정리한다(별도의 "비교 도구"를 만들지 않음).
 - `calc_financial_ratio`는 회사가 파일럿 종목(`pipeline/config/pilot_companies.py`, IT·자동차·2차전지·금융 4개 업종 x 10개=40개)에 속하면 같은 업종 다른 회사들의 평균을 `sector_avg_pct`로 같이 돌려준다. 파일럿 밖 회사는 업종 비교 없이 수치만 나온다 — 업종 목록을 늘리려면 그 파일만 수정.
 - 같은 결과에 **이상치 탐지**(`anomaly`)도 붙는다 — 업종 피어들의 z-score 기준 2 표준편차 넘게 벗어나면 `is_anomaly=true`. 피어가 2개 미만(자기 자신 뺀 나머지)이면 표준편차가 정의 안 돼서 `anomaly` 필드 자체가 안 붙는다. IsolationForest 같은 모델 대신 z-score를 쓴 이유: 업종당 피어가 최대 9개뿐이라 트리 기반 모델은 이 규모에서 과적합되기 쉬움.
+- `calc_financial_ratio`는 `sector_rank`(업종 내 등수/상위 몇 %)도 같이 돌려준다 — `sector_avg_pct`와 같은 피어 값들을 재사용해서 계산(추가 DART 호출 없음). `ratio_type=roe`면 각 연도에 **듀폰 분해**(`dupont`: 순이익률×자산회전율×레버리지=ROE)도 붙어서 ROE가 어떤 요인 때문인지 설명할 수 있다. 네 계정 중 하나라도 없으면 `dupont` 자체를 생략.
+- `get_financial_statements`는 이미 받아온 3개년 데이터로 매출액·영업이익의 전년대비 성장률과 CAGR을 `growth`로 같이 계산해준다(추가 호출·모델 없음). CAGR은 시작/끝 연도 값이 둘 다 양수여야 정의되므로, 적자가 섞인 구간은 `cagr_pct`가 `null`.
+- `detect_financial_anomaly`는 비율 1개만 보는 z-score와 달리 6개 비율(영업이익률/순이익률/ROE/ROA/부채비율/유동비율)을 동시에 보는 **다변량** 이상치 탐지다. 업종당 피어가 최대 9개뿐이면 IsolationForest가 과적합되지만, `fetch_key_accounts_range`로 10개년치를 모으면 업종당 샘플이 ~90개까지 쌓여서 쓸 만해진다(`scripts/collect_10yr_history.py`로 실측 확인, 2026-10). IT·자동차·2차전지 3개 업종만 지원 — 금융 업종은 fnlttSinglAcnt API가 2022년 이전 데이터를 전혀 안 돌려줘서 10개년 패널 자체를 못 만든다. 비용이 큰 도구라(업종 전체 10개년을 매번 다시 모음) Agent는 "여러 지표를 종합해서" 같은 질문에만 쓴다(`finance_agent.py` 규칙 15).
 - 턴 횟수(`max_turns`) 말고 전체 실행시간도 예산으로 둔다(`max_seconds`, 기본 600초, `AGENT_MAX_SECONDS`로 조정). 로컬 CPU 모델은 질문이 복잡하면 턴당 수십초~분이 걸려서, 턴 수만으론 "너무 오래 걸리고 있다"를 못 잡기 때문.
 - 한 턴 안에서 도구를 몇 번까지 부를 수 있는지도 따로 제한한다(`max_tool_calls_per_turn`, 기본 10회, `AGENT_MAX_TOOL_CALLS_PER_TURN`로 조정). 로컬 모델이 같은 도구를 한 턴에 20번 넘게 중복 호출하는 걸 실제로 봐서 추가 — 턴 수 제한과는 별개 문제라 따로 막아야 한다. 한도를 넘으면 초과분은 실행하지 않고 "한도 초과" 에러를 돌려줘서 모델이 다음 턴에 스스로 조정하게 한다.
 - AWS 배포(`LLM_PROVIDER=bedrock`)는 Claude가 아니라 Amazon Nova Lite/Pro를 쓴다 — 이 계정 공유 IAM 정책에 `aws-marketplace:*`가 없어서 Claude-on-Bedrock은 `AccessDeniedException`으로 막혀있고(2026-10-13 확인), 1st-party 모델인 Nova는 Marketplace 구독이 필요 없어 바로 된다.

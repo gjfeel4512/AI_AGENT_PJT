@@ -1,6 +1,7 @@
 import json
 import logging
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from agent.finance_agent import FinancialAgent
 from agent.financial.dart_financials import CorpInfo
@@ -124,6 +125,66 @@ def test_calc_ratio_has_no_anomaly_field_when_too_few_peers_for_stdev():
     out = run_tool(SectorFakeClient(), "calc_financial_ratio",
                     {"company": "005930", "ratio_type": "operating_margin", "bsns_year": 2024})
     assert "anomaly" not in out
+
+
+def test_calc_ratio_includes_sector_rank_for_pilot_companies():
+    # 피어(9/10/11%) 대비 target_operating_income=500 -> 50%로 4개사 중 1위
+    out = run_tool(AnomalySectorFakeClient(target_operating_income=500), "calc_financial_ratio",
+                    {"company": "005930", "ratio_type": "operating_margin", "bsns_year": 2024})
+    assert out["sector_rank"] == {"rank": 1, "of": 4, "percentile_top_pct": 25.0}
+
+    # target_operating_income=100 -> 10%로 피어(9/10/11%) 사이, 4개사 중 2위
+    out2 = run_tool(AnomalySectorFakeClient(target_operating_income=100), "calc_financial_ratio",
+                    {"company": "005930", "ratio_type": "operating_margin", "bsns_year": 2024})
+    assert out2["sector_rank"] == {"rank": 2, "of": 4, "percentile_top_pct": 50.0}
+
+
+def test_get_financial_statements_includes_growth(fake_client):
+    out = run_tool(fake_client, "get_financial_statements", {"company": "테스트전자", "bsns_year": 2024})
+    growth = out["growth"]
+    assert growth["revenue"]["yoy_pct"] == {"2023": 25.0, "2024": 20.0}
+    assert growth["revenue"]["cagr_pct"] == 22.47  # (3,000,000/2,000,000)^(1/2)-1
+    assert growth["operating_income"]["yoy_pct"] == {"2023": 100.0, "2024": 50.0}
+    assert growth["operating_income"]["cagr_pct"] == 73.21  # (300,000/100,000)^(1/2)-1
+
+
+def test_calc_ratio_roe_includes_dupont_breakdown(fake_client):
+    out = run_tool(fake_client, "calc_financial_ratio",
+                    {"company": "테스트전자", "ratio_type": "roe", "bsns_year": 2024})
+    year_2024 = next(r for r in out["results"] if r["year"] == "2024")
+    assert year_2024["value_pct"] == 12.0  # 당기순이익 240,000 / 자본총계 2,000,000 * 100
+    assert year_2024["dupont"] == {"net_margin_pct": 8.0, "asset_turnover_x": 1.0, "leverage_x": 1.5}
+
+
+def test_calc_ratio_non_roe_has_no_dupont_field(fake_client):
+    out = run_tool(fake_client, "calc_financial_ratio",
+                    {"company": "테스트전자", "ratio_type": "operating_margin", "bsns_year": 2024})
+    assert all("dupont" not in r for r in out["results"])
+
+
+def test_detect_financial_anomaly_rejects_non_pilot_company(fake_client):
+    out = run_tool(fake_client, "detect_financial_anomaly", {"company": "테스트전자", "bsns_year": 2024})
+    assert "파일럿 종목이 아닙니다" in out["note"]
+
+
+@patch("agent.financial.tools.detect_multivariate_anomaly")
+def test_detect_financial_anomaly_returns_isolation_forest_result_for_supported_sector(mock_detect):
+    mock_detect.return_value = {
+        "method": "isolation_forest", "features": ["operating_margin"], "sample_size": 40,
+        "score": -0.12, "is_anomaly": True, "note": "이례적인 프로필입니다.",
+    }
+    out = run_tool(AnomalySectorFakeClient(target_operating_income=100), "detect_financial_anomaly",
+                    {"company": "005930", "bsns_year": 2024})
+    assert out["sector"] == "IT"
+    assert out["is_anomaly"] is True
+    assert mock_detect.call_args[0][1:] == ("IT", "005930", 2024)
+
+
+@patch("agent.financial.tools.detect_multivariate_anomaly", return_value=None)
+def test_detect_financial_anomaly_explains_when_sample_insufficient(mock_detect):
+    out = run_tool(AnomalySectorFakeClient(target_operating_income=100), "detect_financial_anomaly",
+                    {"company": "005930", "bsns_year": 2024})
+    assert "샘플이 부족" in out["note"]
 
 
 # --- 가짜 LLM: 스크립트대로 응답한다 -------------------------------------------

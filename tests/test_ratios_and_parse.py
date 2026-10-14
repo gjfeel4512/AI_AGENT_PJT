@@ -83,3 +83,29 @@ def test_fetch_key_accounts_writes_db_cache_after_live_fetch():
          patch("pipeline.db.set_cached_accounts") as mock_set:
         client.fetch_key_accounts("00000001", 2024, FS_CONSOLIDATED)
     assert mock_set.called
+
+
+# --- fetch_key_accounts_range: bsns_year를 3씩 건너뛰며 호출해서 10개년을 모은다 -----------
+
+def test_fetch_key_accounts_range_merges_spaced_calls_into_full_window():
+    client = _client_with_fake_dart()
+    with patch("pipeline.db.get_cursor"), patch("pipeline.db.get_cached_accounts", return_value=None), \
+         patch("pipeline.db.set_cached_accounts"):
+        years = client.fetch_key_accounts_range("00000001", latest_year=2024, num_years=10)
+    assert set(years) == {str(y) for y in range(2015, 2025)}
+    assert years["2024"]["revenue"] == 3_000_000
+
+
+def test_fetch_key_accounts_range_drops_the_whole_call_window_on_no_data():
+    from agent.financial.dart_financials import NoDataError
+
+    client = FinancialClient(api_key="test-key")
+
+    def fake_fetch(corp_code, bsns_year, fs_div=FS_CONSOLIDATED):
+        if bsns_year == 2021:  # 이 호출이 커버할 2021/2020/2019가 통째로 빠져야 한다
+            raise NoDataError("상장 전")
+        return parse_key_accounts(make_rows(), bsns_year, fs_div)
+
+    client.fetch_key_accounts = fake_fetch
+    years = client.fetch_key_accounts_range("00000001", latest_year=2024, num_years=10)
+    assert set(years) == {"2024", "2023", "2022", "2018", "2017", "2016", "2015"}
