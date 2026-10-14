@@ -55,7 +55,8 @@ AI_AGENT_PJT/
       pilot_companies.py  # 파일럿 대상 기업 목록 (4개 업종 x 10개사, 편집 가능)
   airflow/
     dags/
-      dart_discover_filings.py  # 공시 조회 -> DB 기록 -> Kafka 발행 DAG
+      dart_discover_filings.py      # 공시 조회 -> DB 기록 -> Kafka 발행 DAG
+      dart_financial_ratio_batch.py # 재무 Agent 전용: 파일럿 기업 DART 주요계정 N개년치를 agent_financial_cache에 미리 채우는 배치 DAG
   agent/                 # 재무 Agent (DART 조회/계산 tool calling, Ollama/Anthropic/Bedrock 중 선택)
   terraform/
     modules/          # 기능별 재사용 모듈
@@ -74,7 +75,7 @@ AI_AGENT_PJT/
 
 ## 지금까지 한 것
 
-로컬 개발 스택(`docker-compose.yml`)과 AWS 인프라(`terraform/` — network/EKS/RDS/agent-service)를 둘 다 구성했다. 공시 파이프라인 쪽은 DART Open API 클라이언트, Kafka producer, 첫 Airflow DAG(`dart_discover_filings`)까지 — 다운로드/파싱/임베딩 워커는 아직. 재무 Agent(`agent/`)는 DART 조회·재무비율 계산·업종 평균 비교·`vector_search` 도구와 Postgres 캐시(`agent_financial_cache`)까지 완성했고, LLM은 Bedrock Nova로 통일(Ollama/Anthropic 어댑터는 남아있지만 현재 안 씀, 2026-10-13~). EKS에 실제로 배포해서 Bedrock+RDS(최소권한 `agent_app` 롤)+DART API까지 엔드투엔드로 동작하는 것도 확인했다.
+로컬 개발 스택(`docker-compose.yml`)과 AWS 인프라(`terraform/` — network/EKS/RDS/agent-service)를 둘 다 구성했다. 공시 파이프라인 쪽은 DART Open API 클라이언트, Kafka producer, 첫 Airflow DAG(`dart_discover_filings`)까지 — 다운로드/파싱/임베딩 워커는 아직. 재무 Agent(`agent/`)는 DART 조회·재무비율 계산·업종 평균 비교·이상치 탐지(z-score+IsolationForest)·`vector_search` 도구와 Postgres 캐시(`agent_financial_cache`)까지 완성했고, LLM은 Bedrock Nova로 통일(Ollama/Anthropic 어댑터는 남아있지만 현재 안 씀, 2026-10-13~). 지금까지는 Agent가 요청 시점에 라이브로 캐시를 채우는 지연(lazy) 방식뿐이었는데, 2026-10-14에 두 번째 Airflow DAG(`dart_financial_ratio_batch`)을 추가해서 파일럿 40개사의 주요계정을 미리 N개년치 당겨 캐시를 채우는 배치 경로도 생겼다(로컬 docker-compose Airflow로 실제 트리거해서 동작 확인). EKS에 실제로 배포해서 Bedrock+RDS(최소권한 `agent_app` 롤)+DART API까지 엔드투엔드로 동작하는 것도 확인했다.
 
 ## 다음 단계
 

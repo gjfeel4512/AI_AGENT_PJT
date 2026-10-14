@@ -178,6 +178,7 @@ services:
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./pipeline:/opt/airflow/dags/pipeline
+      - ./agent:/opt/airflow/dags/agent
       - airflow_logs:/opt/airflow/logs
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
@@ -199,6 +200,7 @@ services:
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./pipeline:/opt/airflow/dags/pipeline
+      - ./agent:/opt/airflow/dags/agent
       - airflow_logs:/opt/airflow/logs
 
 volumes:

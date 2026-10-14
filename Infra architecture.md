@@ -30,6 +30,8 @@ dart.filings.failed       # 각 단계 실패 건 (재처리용 DLQ 성격)
 
 DAG은 네 개로 나눈다. 첫째, `dart_discover_filings`는 매일 또는 주기적으로 DART의 기업 목록·공시 목록 API를 호출해 신규/정정 공시를 찾아 Kafka로 발행하는 배치 DAG이다. 둘째, `dart_backfill_historical`은 최초 1회(또는 대상 범위 확장 시) 최근 3개년치 과거 공시를 일괄로 큐에 넣는 백필용 DAG으로, 평소 스케줄에는 없고 수동 트리거로 운영한다. 셋째, `dart_financial_ratio_batch`는 Silver 레이어에 쌓인 구조화 재무제표에서 주요 비율(영업이익률, ROE, 부채비율 등)을 미리 계산해 Gold 레이어에 적재하는 배치로, Agent가 매 질문마다 재계산하지 않고 캐시된 값을 우선 조회하게 해 응답 속도와 정확도를 동시에 확보한다. 넷째, `dart_pipeline_health_check`는 실패 토픽 적재량, 임베딩 지연 시간 등을 점검해 이상 징후를 알리는 운영용 DAG이다. 다운로드·파싱·임베딩처럼 문서 단위로 쪼개 병렬 처리해야 하는 작업은 Airflow가 아니라 앞서 설명한 Kafka 컨슈머 워커가 상시 실행 형태로 처리한다는 점이 핵심이다.
 
+**`dart_financial_ratio_batch` 구현 상태 (2026-10-14)**: 위 설계는 Silver(MinIO 구조화 재무제표) -> Gold(비율) 배치를 가정했는데, 실제로 구현된 재무 Agent는 MinIO를 거치지 않고 DART 주요계정을 Postgres `agent_financial_cache`에 바로 캐시하는 구조다(`agent/financial/dart_financials.py`). 비율은 캐시된 원본 계정값으로 Agent가 그때그때 계산해도 순수 나눗셈이라 충분히 빨라서, 비율까지 미리 구워두진 않는다 — 대신 `airflow/dags/dart_financial_ratio_batch.py`가 "느리고 비싼 부분"인 DART 호출만 파일럿 40개사 x N개년(기본 10)치로 미리 당겨 캐시를 채운다. Phase 0 패턴대로 `schedule=None`(수동 트리거)이고, 로컬 docker-compose Airflow에서 실제 트리거해서 `agent_financial_cache`에 써지는 것까지 확인됨. Airflow 컨테이너가 `agent/`를 추가로 볼륨 마운트해야 해서 `docker-compose.yml`의 `airflow-webserver`/`airflow-scheduler`에 `./agent:/opt/airflow/dags/agent`를 추가함.
+
 ## 5. Terraform / AWS 인프라
 
 리소스는 기능별로 모듈화한다.
