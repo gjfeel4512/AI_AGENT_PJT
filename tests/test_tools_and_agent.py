@@ -80,6 +80,52 @@ def test_calc_ratio_has_no_sector_fields_for_non_pilot_company(fake_client):
     assert "sector" not in out and "sector_avg_pct" not in out
 
 
+class AnomalySectorFakeClient(FakeFinancialClient):
+    """IT 업종에 4개사(005930=대상, 나머지 3개=피어 9/10/11% 클러스터)를 둬서 z-score 이상치
+    탐지를 검증한다. 005930의 영업이익(target_operating_income)만 테스트마다 바꿔서 쓴다."""
+
+    def __init__(self, target_operating_income: int):
+        super().__init__()
+        self._target_operating_income = target_operating_income
+
+    def corp_index(self):
+        return [
+            CorpInfo("00593000", "삼성전자", "005930", "20250101"),
+            CorpInfo("00066000", "SK하이닉스", "000660", "20250101"),
+            CorpInfo("00354200", "NAVER", "035420", "20250101"),
+            CorpInfo("00357200", "카카오", "035720", "20250101"),
+        ]
+
+    def fetch_key_accounts(self, corp_code, bsns_year, fs_div="CFS"):
+        peer_income = {"00066000": 100, "00354200": 110, "00357200": 90}
+        op_income = self._target_operating_income if corp_code == "00593000" else peer_income[corp_code]
+        return {"fs_div": fs_div, "rcept_no": "X", "years": {str(bsns_year): {"operating_income": op_income, "revenue": 1000}}}
+
+
+def test_calc_ratio_flags_anomaly_when_far_from_sector_peers():
+    out = run_tool(AnomalySectorFakeClient(target_operating_income=500), "calc_financial_ratio",
+                    {"company": "005930", "ratio_type": "operating_margin", "bsns_year": 2024})
+    assert out["sector_avg_pct"] == 10.0  # (10+11+9)/3
+    assert out["anomaly"]["is_anomaly"] is True
+    assert out["anomaly"]["z_score"] == 40.0  # (50-10)/stdev([9,10,11])=1
+    assert "note" in out["anomaly"]
+
+
+def test_calc_ratio_does_not_flag_anomaly_when_close_to_sector_peers():
+    out = run_tool(AnomalySectorFakeClient(target_operating_income=100), "calc_financial_ratio",
+                    {"company": "005930", "ratio_type": "operating_margin", "bsns_year": 2024})
+    assert out["anomaly"]["is_anomaly"] is False
+    assert out["anomaly"]["z_score"] == 0.0
+    assert "note" not in out["anomaly"]
+
+
+def test_calc_ratio_has_no_anomaly_field_when_too_few_peers_for_stdev():
+    # SectorFakeClient는 IT에 2개사뿐이라 자기 자신 빼면 peer가 1개 - stdev 정의 안 됨
+    out = run_tool(SectorFakeClient(), "calc_financial_ratio",
+                    {"company": "005930", "ratio_type": "operating_margin", "bsns_year": 2024})
+    assert "anomaly" not in out
+
+
 # --- 가짜 LLM: 스크립트대로 응답한다 -------------------------------------------
 def _tool_use(call_id, name, args):
     return SimpleNamespace(type="tool_use", id=call_id, name=name, input=args)

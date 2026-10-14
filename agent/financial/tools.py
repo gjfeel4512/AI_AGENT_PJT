@@ -1,4 +1,4 @@
-"""재무 Agent가 호출하는 도구 3개: 기업 검색 / 재무제표 조회 / 재무비율 계산.
+"""재무 Agent가 호출하는 도구 4개: 기업 검색 / 재무제표 조회 / 재무비율 계산(+업종 이상치 탐지) / 공시 원문 검색.
 
 각 도구는 항상 dict를 돌려준다. 실패해도 예외를 던지지 않고 {"error": ..., "hint": ...}를 돌려줘서,
 Agent가 오류를 읽고 스스로 다시 시도(예: 이전 연도로 재조회)할 수 있게 한다.
@@ -6,6 +6,7 @@ Agent가 오류를 읽고 스스로 다시 시도(예: 이전 연도로 재조�
 from __future__ import annotations
 
 import logging
+import statistics
 from typing import Optional
 
 import requests
@@ -78,7 +79,8 @@ TOOLS: list[dict] = [
             "재무비율을 3개년치 계산한다. 숫자 계산은 직접 하지 말고 반드시 이 도구를 쓴다. "
             "지원 비율: " + ", ".join(f"{k}({v[0]})" for k, v in RATIOS.items()) + ". "
             "파일럿 종목(IT·제조·금융, pipeline.config.pilot_companies)에 속한 회사면 같은 업종 "
-            "다른 회사들의 bsns_year 기준 평균도 sector_avg_pct로 같이 돌려준다."
+            "다른 회사들의 bsns_year 기준 평균도 sector_avg_pct로 같이 돌려준다. "
+            "업종 내 표준편차 기준으로 z-score가 2 넘게 벗어나면 anomaly.is_anomaly=true로 표시한다."
         ),
         "input_schema": {
             "type": "object",
@@ -158,11 +160,15 @@ def get_financial_statements(client: FinancialClient, company: str, bsns_year: i
     }
 
 
+ANOMALY_Z_THRESHOLD = 2.0  # 표준정규분포에서 바깥쪽 ~5%에 해당 - 통계 교과서 기본값, 튜닝한 값 아님
+
+
 def _sector_average_pct(
     client: FinancialClient, sector: str, exclude_stock_code: str, ratio_type: str, bsns_year: int, fs_type: str
 ) -> Optional[dict]:
-    """같은 업종의 다른 파일럿 종목들로 bsns_year 기준 비율 평균을 낸다. 조회가 실패한 회사는 그냥 건너뛴다
-    (업종 평균은 참고용 보강 정보라, 메인 조회처럼 재시도 힌트를 줄 필요는 없다)."""
+    """같은 업종의 다른 파일럿 종목들로 bsns_year 기준 비율 평균/표준편차를 낸다. 조회가 실패한 회사는
+    그냥 건너뛴다(업종 평균은 참고용 보강 정보라, 메인 조회처럼 재시도 힌트를 줄 필요는 없다).
+    표준편차(stdev)는 이상치 탐지(z-score)에 쓰는데, 표본이 2개 미만이면 정의가 안 되니 None."""
     values = []
     for peer in PILOT_COMPANIES:
         if peer["sector"] != sector or peer["stock_code"] == exclude_stock_code:
@@ -178,7 +184,27 @@ def _sector_average_pct(
             values.append(value_pct)
     if not values:
         return None
-    return {"value_pct": round(sum(values) / len(values), 2), "sample_size": len(values)}
+    return {
+        "value_pct": round(sum(values) / len(values), 2),
+        "sample_size": len(values),
+        "stdev": round(statistics.stdev(values), 4) if len(values) >= 2 else None,
+    }
+
+
+def _detect_anomaly(value_pct: Optional[float], sector_avg: dict) -> Optional[dict]:
+    """회사 수치가 같은 업종 분포에서 통계적으로 튀는지 z-score로 판정한다.
+    표본이 적거나(표준편차 미정) 전부 똑같은 값이면(표준편차 0) 판정을 안 하고 None -
+    IsolationForest 같은 모델은 표본 10개 안팎(파일럿 업종당 최대 9개 peer)에서는
+    과적합되기 쉬워서, 해석 가능한 통계(z-score)가 이 규모엔 더 정직한 선택."""
+    stdev = sector_avg.get("stdev")
+    if value_pct is None or not stdev:
+        return None
+    z = (value_pct - sector_avg["value_pct"]) / stdev
+    is_anomaly = abs(z) > ANOMALY_Z_THRESHOLD
+    result = {"z_score": round(z, 2), "is_anomaly": is_anomaly}
+    if is_anomaly:
+        result["note"] = f"업종 평균에서 {abs(z):.1f} 표준편차 떨어져 있어 통계적으로 특이한 값입니다."
+    return result
 
 
 def calc_financial_ratio(
@@ -211,6 +237,9 @@ def calc_financial_ratio(
             out["sector"] = sector
             out["sector_avg_pct"] = avg["value_pct"]
             out["sector_sample_size"] = avg["sample_size"]
+            anomaly = _detect_anomaly(sample["value_pct"], avg)
+            if anomaly:
+                out["anomaly"] = anomaly
     return out
 
 

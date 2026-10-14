@@ -50,6 +50,7 @@ python -m agent.cli "삼성전자와 SK하이닉스의 최근 3개년 영업이�
 - 재무 데이터는 DART에서 가져온 뒤 Postgres(`agent_financial_cache`, pgvector 컨테이너)에 영구 캐시한다. 사업보고서 숫자는 공시되면 안 바뀌니 TTL 없이 재사용. DB가 안 떠 있으면 조용히 실시간 호출로 폴백 — DB는 가속용일 뿐 필수 의존성이 아니다.
 - 두 회사 이상 비교는 회사별로 각각 도구를 호출한 뒤 Agent가 표로 정리한다(별도의 "비교 도구"를 만들지 않음).
 - `calc_financial_ratio`는 회사가 파일럿 종목(`pipeline/config/pilot_companies.py`, IT·자동차·2차전지·금융 4개 업종 x 10개=40개)에 속하면 같은 업종 다른 회사들의 평균을 `sector_avg_pct`로 같이 돌려준다. 파일럿 밖 회사는 업종 비교 없이 수치만 나온다 — 업종 목록을 늘리려면 그 파일만 수정.
+- 같은 결과에 **이상치 탐지**(`anomaly`)도 붙는다 — 업종 피어들의 z-score 기준 2 표준편차 넘게 벗어나면 `is_anomaly=true`. 피어가 2개 미만(자기 자신 뺀 나머지)이면 표준편차가 정의 안 돼서 `anomaly` 필드 자체가 안 붙는다. IsolationForest 같은 모델 대신 z-score를 쓴 이유: 업종당 피어가 최대 9개뿐이라 트리 기반 모델은 이 규모에서 과적합되기 쉬움.
 - 턴 횟수(`max_turns`) 말고 전체 실행시간도 예산으로 둔다(`max_seconds`, 기본 600초, `AGENT_MAX_SECONDS`로 조정). 로컬 CPU 모델은 질문이 복잡하면 턴당 수십초~분이 걸려서, 턴 수만으론 "너무 오래 걸리고 있다"를 못 잡기 때문.
 - 한 턴 안에서 도구를 몇 번까지 부를 수 있는지도 따로 제한한다(`max_tool_calls_per_turn`, 기본 10회, `AGENT_MAX_TOOL_CALLS_PER_TURN`로 조정). 로컬 모델이 같은 도구를 한 턴에 20번 넘게 중복 호출하는 걸 실제로 봐서 추가 — 턴 수 제한과는 별개 문제라 따로 막아야 한다. 한도를 넘으면 초과분은 실행하지 않고 "한도 초과" 에러를 돌려줘서 모델이 다음 턴에 스스로 조정하게 한다.
 - AWS 배포(`LLM_PROVIDER=bedrock`)는 Claude가 아니라 Amazon Nova Lite/Pro를 쓴다 — 이 계정 공유 IAM 정책에 `aws-marketplace:*`가 없어서 Claude-on-Bedrock은 `AccessDeniedException`으로 막혀있고(2026-10-13 확인), 1st-party 모델인 Nova는 Marketplace 구독이 필요 없어 바로 된다.
