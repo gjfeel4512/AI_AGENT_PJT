@@ -4,13 +4,13 @@
 
 ## 현재 단계: 로컬 + AWS 병행
 
-Airflow는 당분간 로컬 Docker Compose로 계속 쓰고(비용 없음, 기동 빠름), 재무 Agent/벡터DB/LLM은 AWS(EKS Fargate/RDS+pgvector/Bedrock Nova)로 전환됐다 (`terraform/`, 2026-10-13). RDS는 VPC 프라이빗이라 로컬 PC에서 바로 접속이 안 되므로, 로컬 개발·테스트용 Postgres+pgvector는 그대로 유지한다. Kafka/MinIO와 공시 조회 DAG(`dart_discover_filings`)은 재무 Agent 작업에 안 쓰여서 제거했다(2026-10-14) — 공시 Agent를 맡는 사람이 생기면 새로 만들면 됨. 구성요소별 현재 위치:
+Airflow는 당분간 로컬 Docker Compose로 계속 쓰고(비용 없음, 기동 빠름), 재무 Agent/벡터DB/LLM은 AWS(EKS Fargate/RDS+pgvector/Bedrock)로 전환됐다 (`terraform/`, 2026-10-13). RDS는 VPC 프라이빗이라 로컬 PC에서 바로 접속이 안 되므로, 로컬 개발·테스트용 Postgres+pgvector는 그대로 유지한다. Kafka/MinIO와 공시 조회 DAG(`dart_discover_filings`)은 재무 Agent 작업에 안 쓰여서 제거했다(2026-10-14) — 공시 Agent를 맡는 사람이 생기면 새로 만들면 됨. 구성요소별 현재 위치:
 
 | 구성요소                  | 위치                 | 역할                          |
 |--------------------------|----------------------|-------------------------------|
 | Postgres + pgvector       | 로컬(개발·테스트) + AWS RDS(배포) | 상태 추적 + Silver/Gold 저장 / Agent 캐시 |
 | Airflow (Docker Compose)  | 로컬(Docker Compose)  | 배치 스케줄링                 |
-| 재무 Agent                | AWS EKS(Fargate)      | Agent 서비스, LLM은 Bedrock Nova Lite/Pro |
+| 재무 Agent                | AWS EKS(Fargate)      | Agent 서비스, LLM은 Bedrock Claude(Nova로도 전환 가능) |
 
 ## 로컬 실행 방법
 
@@ -69,7 +69,7 @@ AI_AGENT_PJT/
 
 ## 지금까지 한 것
 
-로컬 개발 스택(`docker-compose.yml`)과 AWS 인프라(`terraform/` — network/EKS/RDS/agent-service)를 둘 다 구성했다. 공시 파이프라인(공시 조회 DAG, Kafka, 다운로드/파싱/임베딩 워커)은 아직 없음 — 담당자가 생기면 새로 시작. 재무 Agent(`agent/`)는 DART 조회·재무비율 계산·업종 평균 비교·이상치 탐지(z-score+IsolationForest)·`vector_search` 도구와 Postgres 캐시(`agent_financial_cache`)까지 완성했고, LLM은 Bedrock Nova로 통일(Ollama/Anthropic 어댑터는 남아있지만 현재 안 씀, 2026-10-13~). 지금까지는 Agent가 요청 시점에 라이브로 캐시를 채우는 지연(lazy) 방식뿐이었는데, 2026-10-14에 두 번째 Airflow DAG(`dart_financial_ratio_batch`)을 추가해서 파일럿 40개사의 주요계정을 미리 N개년치 당겨 캐시를 채우는 배치 경로도 생겼다(로컬 docker-compose Airflow로 실제 트리거해서 동작 확인). EKS에 실제로 배포해서 Bedrock+RDS(최소권한 `agent_app` 롤)+DART API까지 엔드투엔드로 동작하는 것도 확인했다.
+로컬 개발 스택(`docker-compose.yml`)과 AWS 인프라(`terraform/` — network/EKS/RDS/agent-service)를 둘 다 구성했다. 공시 파이프라인(공시 조회 DAG, Kafka, 다운로드/파싱/임베딩 워커)은 아직 없음 — 담당자가 생기면 새로 시작. 재무 Agent(`agent/`)는 DART 조회·재무비율 계산·업종 평균 비교·이상치 탐지(z-score+IsolationForest)·`vector_search` 도구와 Postgres 캐시(`agent_financial_cache`)까지 완성했고, LLM은 Bedrock Claude(2026-10-14, Nova에서 재전환 — `Infra architecture.md` 10장 "정정" 참고)로 통일(Ollama/직접-Anthropic-API 어댑터는 남아있지만 현재 안 씀). 지금까지는 Agent가 요청 시점에 라이브로 캐시를 채우는 지연(lazy) 방식뿐이었는데, 2026-10-14에 두 번째 Airflow DAG(`dart_financial_ratio_batch`)을 추가해서 파일럿 40개사의 주요계정을 미리 N개년치 당겨 캐시를 채우는 배치 경로도 생겼다(로컬 docker-compose Airflow로 실제 트리거해서 동작 확인). EKS에 실제로 배포해서 Bedrock+RDS(최소권한 `agent_app` 롤)+DART API까지 엔드투엔드로 동작하는 것도 확인했다.
 
 ## 다음 단계
 

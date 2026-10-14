@@ -48,6 +48,15 @@ module "agent_service" {
   oidc_provider_arn    = module.eks.oidc_provider_arn
   oidc_provider_url    = module.eks.oidc_provider_url
   vector_db_secret_arn = module.vector_db.agent_app_secret_arn # 최소권한 롤 전용 시크릿 (마스터 계정 아님)
+
+  # Claude로 전환(2026-10-14) - agent-service 역할로 직접 invoke 테스트해서 정상 동작 확인함.
+  # Nova ARN도 같이 둬서 LLM_PROVIDER/BEDROCK_MODEL_ID만 바꾸면 언제든 되돌릴 수 있게 함.
+  bedrock_inference_profile_ids = [
+    "us.amazon.nova-lite-v1:0", "us.amazon.nova-pro-v1:0", "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+  ]
+  bedrock_foundation_model_ids = [
+    "amazon.nova-lite-v1:0", "amazon.nova-pro-v1:0", "anthropic.claude-haiku-4-5-20251001-v1:0",
+  ]
 }
 
 # Kafka(MSK)/Airflow는 당분간 로컬 docker-compose에 남겨두기로 결정 (2026-10-13).

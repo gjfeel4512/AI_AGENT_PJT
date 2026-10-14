@@ -1,8 +1,10 @@
 # agent-service 모듈: 재무 Agent 컨테이너용 ECR 저장소 + IRSA 역할
 #
-# Claude(Anthropic)는 이 계정 공유 IAM 정책에 aws-marketplace:* 권한이 없어 Bedrock에서
-# 막혀있다 (AccessDeniedException, 2026-10-13 확인). 그래서 1st-party라 Marketplace 구독이
-# 필요 없는 Amazon Nova Lite/Pro로 전환하기로 결정함.
+# 2026-10-13엔 Claude가 이 계정 공유 IAM 정책의 aws-marketplace:* 누락으로 Bedrock에서
+# 막혀있다고 보고 Nova Lite/Pro로 전환했는데, 2026-10-14에 agent-service 역할로 직접
+# invoke 재검증해보니 Claude도 정상 동작함 - 진짜 원인은 이 모듈의 IAM 정책에 Claude ARN을
+# 애초에 넣은 적이 없었던 것뿐. 어떤 모델을 허용할지는 bedrock_inference_profile_ids/
+# bedrock_foundation_model_ids 변수로 환경(envs/*)마다 다르게 정한다.
 
 data "aws_caller_identity" "current" {}
 

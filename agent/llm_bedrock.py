@@ -1,12 +1,16 @@
-"""AWS Bedrock(Amazon Nova)을 Anthropic Messages API 모양(messages.create -> .content/.stop_reason)으로 감싼 어댑터.
+"""Bedrock Converse API를 Anthropic Messages API 모양(messages.create -> .content/.stop_reason)으로 감싼 어댑터.
 
-Claude(Anthropic)는 이 계정 공유 IAM 정책에 aws-marketplace:* 권한이 없어 Bedrock에서 막혀있다
-(AccessDeniedException, 2026-10-13 확인). 대신 1st-party라 Marketplace 구독이 필요 없는
-Amazon Nova Lite/Pro를 Bedrock Converse API로 호출한다. Converse API는 모델에 상관없이
-같은 요청/응답 모양(system/messages/toolConfig, output.message/stopReason)을 쓰므로 어댑터가 단순해진다.
+Converse API는 Bedrock에 올라간 모델이면 어떤 공급사든(Amazon Nova, Anthropic Claude 등) 같은
+요청/응답 모양(system/messages/toolConfig, output.message/stopReason)을 쓰므로, 이 어댑터는
+모델 공급사와 무관하게 동작한다 - 실제로 Nova와 Claude 둘 다 같은 코드로 호출해서 확인함.
 
-사용법: .env에 LLM_PROVIDER=bedrock, BEDROCK_MODEL_ID=us.amazon.nova-lite-v1:0 (크로스리전 추론 프로필,
-on-demand invocation은 지원 안 해서 us. 접두사 프로필 ID를 써야 함), BEDROCK_REGION=us-west-1.
+2026-10-13엔 Claude가 이 계정 공유 IAM 정책의 aws-marketplace:* 누락으로 막혀있다고 보고
+Nova로 전환했는데, 2026-10-14에 agent-service IAM 역할로 직접 재검증해보니 틀린 진단이었음
+- 그 역할 정책에 Claude ARN을 애초에 안 넣었던 것뿐. 지금은 Claude로 전환(terraform/envs/dev).
+
+사용법: .env에 LLM_PROVIDER=bedrock, BEDROCK_MODEL_ID=<크로스리전 추론 프로필 ID>
+(on-demand invocation은 지원 안 해서 us./global. 접두사 프로필 ID를 써야 함,
+예: us.anthropic.claude-haiku-4-5-20251001-v1:0), BEDROCK_REGION=us-west-1.
 """
 from __future__ import annotations
 

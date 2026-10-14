@@ -8,6 +8,7 @@ AI_AGENT_PJT/
 *.tfvars
 !terraform.tfvars.example
 .terraform.lock.hcl
+*.tfplan
 
 # OS / 에디터
 .DS_Store

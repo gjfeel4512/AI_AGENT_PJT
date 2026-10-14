@@ -99,6 +99,8 @@ CloudWatch로 기본적인 인프라 지표(EKS 노드 상태, MSK 컨슈머 랙
 - **🚫 실제 블로커 발견: Claude(Anthropic) 계열은 이 계정에서 호출 자체가 막힌다.** `aws bedrock-runtime invoke-model`로 `us.anthropic.claude-sonnet-5` 직접 호출 시 `AccessDeniedException: ... aws-marketplace:ViewSubscriptions, aws-marketplace:Subscribe` 에러. 정책에 `aws-marketplace:*`가 없어서, Anthropic처럼 AWS Marketplace 구독이 필요한 3rd-party 모델은 전부 호출 불가. **관리자가 정책에 marketplace 권한을 추가해주지 않는 한 Claude-on-Bedrock은 이 계정에서 못 쓴다.**
 - **✅ 대안으로 Amazon 자체 모델(Nova)은 실제로 됨**: `us.amazon.nova-lite-v1:0`을 실제로 호출해서 정상 응답 받음(1st-party 모델이라 marketplace 구독 불필요). `us.amazon.nova-pro-v1:0`도 같은 이유로 될 것으로 예상(미검증, 더 비싸고 품질 높은 상위 모델).
 - **결정 필요**: (a) 강사/관리자에게 `aws-marketplace:ViewSubscriptions`/`Subscribe` 권한 추가를 요청해서 Claude를 계속 쓸지, (b) 지금 당장 되는 **Nova Lite/Pro로 전환**할지. 전자는 응답을 기다려야 하고, 후자는 바로 가능하지만 `agent/llm_bedrock.py` 어댑터를 Nova의 Converse API 응답 형식에 맞춰 짜야 함(Claude와 메시지 포맷이 다름).
+
+**정정 (2026-10-14)**: 위 블로커가 더는 재현되지 않는다. `agent-service` IAM 역할로 `us.anthropic.claude-haiku-4-5-20251001-v1:0`을 직접 invoke해서 정상 응답 받음 — marketplace 권한 없이 단순 `bedrock:InvokeModel` 리소스 허용만으로 됨(계정 쪼이 그 사이 marketplace 구독을 완료한 것으로 추정, 정확한 경위는 확인 안 함). 당시 호출이 막혔던 건 실제로 계정 레벨 제약이었지만, 지금 돌이켜보면 agent-service의 IAM 정책에도 Claude ARN을 애초에 넣은 적이 없었어서 그 둘이 섞여서 "Claude는 못 쓴다"로 결론났던 것 — 재검증 후 Claude로 전환함(`terraform/envs/dev/main.tf`에서 모델 허용 목록 명시).
 - Secrets Store CSI driver는 Fargate 미지원(DaemonSet 기반) → 앱 코드에서 IRSA + Secrets Manager SDK 직접 호출로 가야 함
 - **확정(모델 카드로 확인됨): Claude Sonnet 5는 in-region 직접 호출 자체가 없다.** 반드시 inference profile `us.anthropic.claude-sonnet-5`(Geo: US, 목적지 리전 us-east-1/us-east-2/us-west-1/us-west-2 중 하나로 라우팅됨)로만 호출 가능. IAM 정책 리소스는 inference profile ARN(`arn:aws:bedrock:us-west-1:<account-id>:inference-profile/us.anthropic.claude-sonnet-5`) + 목적지 리전들의 foundation-model ARN을 같이 허용해야 함. us-west-1이 소스 리전이어도 실제 추론은 다른 US 리전에서 일어날 수 있다는 뜻 — 데이터가 리전 밖(비-US)으로는 안 나가지만 "정확히 us-west-1에서만 처리"는 아님. 엄격한 리전 고정이 필요하면 이 자체가 재검토 대상.
 - RDS: `storage_encrypted=true`, `manage_master_user_password=true`, `publicly_accessible=false`, SSL 강제 — 기본값들이 전부 반대 방향이라 명시적으로 켜야 함
@@ -128,7 +130,7 @@ CloudWatch로 기본적인 인프라 지표(EKS 노드 상태, MSK 컨슈머 랙
 
 **완료**
 - ~~AWS 자격증명/리전 고정~~ (계정 827913617635, us-west-1)
-- ~~IRSA 권한 확인~~, ~~Bedrock 모델 액세스 확인~~ (Claude는 marketplace 막힘 → Nova Lite/Pro로 전환)
+- ~~IRSA 권한 확인~~, ~~Bedrock 모델 액세스 확인~~ (2026-10-13엔 Claude가 marketplace로 막혀 Nova로 전환했으나, 2026-10-14 재검증 후 Claude로 다시 전환 — 위 "정정" 참고)
 - ~~Terraform S3 백엔드, network/eks/vector-db/agent-service 모듈~~, ~~agent Dockerfile + ECR 푸시~~, ~~agent/llm_bedrock.py~~
 - ~~terraform apply + EKS 엔드투엔드 테스트~~ (Bedrock+RDS+DART 전부 거쳐서 정상 응답 확인)
 - ~~RDS 최소권한 `agent_app` 롤 분리~~, ~~DART_API_KEY를 Secrets Manager+IRSA로 이전~~

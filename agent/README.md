@@ -7,8 +7,8 @@ DART 사업보고서의 재무 데이터를 근거로 재무 수치를 조회·�
 ```
 agent/
   finance_agent.py        # 툴콜링 루프 + 시스템 프롬프트 (Agent 본체, LLM_PROVIDER로 공급자 전환)
-  llm_ollama.py            # 로컬 무료 LLM(Ollama) 어댑터 - 현재 안 씀 (2026-10-13~), Bedrock Nova로 통일
-  llm_bedrock.py           # AWS Bedrock(Amazon Nova Lite/Pro) 어댑터
+  llm_ollama.py            # 로컬 무료 LLM(Ollama) 어댑터 - 현재 안 씀 (2026-10-13~), AWS Bedrock으로 통일
+  llm_bedrock.py           # AWS Bedrock Converse API 어댑터 (공급사 무관 - Claude/Nova 둘 다 같은 코드로 동작)
   cli.py                  # 터미널에서 질문하는 진입점
   env.py                  # .env 로더
   Dockerfile               # EKS 배포용 컨테이너 (requirements-agent.txt + agent/ + pipeline/)
@@ -60,7 +60,7 @@ python -m agent.cli "삼성전자와 SK하이닉스의 최근 3개년 영업이�
 - `detect_financial_anomaly`는 비율 1개만 보는 z-score와 달리 6개 비율(영업이익률/순이익률/ROE/ROA/부채비율/유동비율)을 동시에 보는 **다변량** 이상치 탐지다. 업종당 피어가 최대 9개뿐이면 IsolationForest가 과적합되지만, `fetch_key_accounts_range`로 10개년치를 모으면 업종당 샘플이 ~90개까지 쌓여서 쓸 만해진다(`scripts/collect_10yr_history.py`로 실측 확인, 2026-10). IT·자동차·2차전지 3개 업종만 지원 — 금융 업종은 fnlttSinglAcnt API가 2022년 이전 데이터를 전혀 안 돌려줘서 10개년 패널 자체를 못 만든다. 비용이 큰 도구라(업종 전체 10개년을 매번 다시 모음) Agent는 "여러 지표를 종합해서" 같은 질문에만 쓴다(`finance_agent.py` 규칙 15).
 - 턴 횟수(`max_turns`) 말고 전체 실행시간도 예산으로 둔다(`max_seconds`, 기본 600초, `AGENT_MAX_SECONDS`로 조정). 로컬 CPU 모델은 질문이 복잡하면 턴당 수십초~분이 걸려서, 턴 수만으론 "너무 오래 걸리고 있다"를 못 잡기 때문.
 - 한 턴 안에서 도구를 몇 번까지 부를 수 있는지도 따로 제한한다(`max_tool_calls_per_turn`, 기본 10회, `AGENT_MAX_TOOL_CALLS_PER_TURN`로 조정). 로컬 모델이 같은 도구를 한 턴에 20번 넘게 중복 호출하는 걸 실제로 봐서 추가 — 턴 수 제한과는 별개 문제라 따로 막아야 한다. 한도를 넘으면 초과분은 실행하지 않고 "한도 초과" 에러를 돌려줘서 모델이 다음 턴에 스스로 조정하게 한다.
-- AWS 배포(`LLM_PROVIDER=bedrock`)는 Claude가 아니라 Amazon Nova Lite/Pro를 쓴다 — 이 계정 공유 IAM 정책에 `aws-marketplace:*`가 없어서 Claude-on-Bedrock은 `AccessDeniedException`으로 막혀있고(2026-10-13 확인), 1st-party 모델인 Nova는 Marketplace 구독이 필요 없어 바로 된다.
+- AWS 배포(`LLM_PROVIDER=bedrock`)는 Claude(`BEDROCK_MODEL_ID=us.anthropic.claude-haiku-4-5-20251001-v1:0`)를 쓴다. 2026-10-13엔 "이 계정 공유 IAM 정책에 `aws-marketplace:*`가 없어서 Claude-on-Bedrock이 `AccessDeniedException`으로 막혀있다"고 보고 Nova Lite/Pro로 바꿨었는데, 2026-10-14에 agent-service IAM 역할로 직접 재검증해보니 틀린 진단이었다 — 그 역할 정책에 Claude ARN을 애초에 안 넣었던 것뿐. `terraform/envs/dev`에서 모델 허용 목록을 명시적으로 지정하므로, Nova로 되돌리고 싶으면 `BEDROCK_MODEL_ID`만 바꾸면 된다(ARN은 이미 둘 다 허용돼 있음).
 - `search_company`/`find_company`는 **상장사로 안 거른다** — 비바리퍼블리카(토스)처럼 비상장인데도 주주수/자산총액 요건(자본시장법 159조)으로 사업보고서를 내는 대형 비상장사도 검색·조회된다(2026-10 확인: 토스는 2023년부터 데이터 있음). 대신 DART 전체 공시대상 회사(~12만개, 상장은 그중 ~4천개)를 다 인덱싱해서 `find_company`의 substring 폴백이 흔한 단어가 포함된 회사명(예: "토스"만 검색하면 무관한 회사가 섞여 나옴)에는 노이즈가 늘어난다 — 정확한 법인명으로 검색하면 exact match가 먼저 걸려서 문제없다.
 
 ## 한계 (알고 쓰기)

@@ -1,0 +1,28 @@
+# Claude ARN을 agent-service IAM 정책에 추가한 뒤, 실제 IRSA 역할로 Claude invoke가
+# 되는지 확인하는 1회성 테스트 Job. 확인 끝나면 지울 것(kubectl delete job agent-test-claude -n agent).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agent-test-claude
+  namespace: agent
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: agent-service
+      restartPolicy: Never
+      containers:
+        - name: agent
+          image: 827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-agent:latest
+          args: ["삼성전자가 뭐하는 회사야? 한 문장으로", "-v"]
+          env:
+            - name: LLM_PROVIDER
+              value: bedrock
+            - name: BEDROCK_REGION
+              value: us-west-1
+            - name: BEDROCK_MODEL_ID
+              value: us.anthropic.claude-haiku-4-5-20251001-v1:0
+            - name: VECTOR_DB_SECRET_ARN
+              value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-vector-db-agent-app-credentials-aXB2qa
+            - name: DART_API_KEY_SECRET_ARN
+              value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-dart-api-key-na1QKM

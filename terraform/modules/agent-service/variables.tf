@@ -37,7 +37,7 @@ variable "vector_db_secret_arn" {
 }
 
 variable "bedrock_inference_profile_ids" {
-  description = "Claude는 이 계정에서 Marketplace 권한 문제로 막혀있어 Nova Lite/Pro 크로스리전 추론 프로필만 사용 (2026-10-13 확인)"
+  description = "이 역할이 invoke 가능한 Bedrock 크로스리전 추론 프로필 - 환경(envs/*)마다 다를 수 있어서 모듈 기본값은 Nova만 둔다. 2026-10-14: Claude가 Marketplace 권한으로 막혀있다던 2026-10-13 결론은 틀렸음을 이 역할로 직접 재검증함(agent-service 정책에 Claude ARN이 없었던 게 진짜 원인) - Claude를 쓰려면 envs/<env>에서 이 변수를 덮어쓸 것."
   type        = list(string)
   default     = ["us.amazon.nova-lite-v1:0", "us.amazon.nova-pro-v1:0"]
 }
