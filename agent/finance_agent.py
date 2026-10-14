@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import date
@@ -19,6 +20,11 @@ from agent.financial.tools import TOOLS, run_tool
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "claude-sonnet-4-5"
+
+# Nova는 답변 텍스트 안에 <thinking>...</thinking>로 자기 추론을 그대로 섞어서 내놓을 때가 있다
+# (별도 content 블록이 아니라 text 블록 안에 문자 그대로 들어있음) - 사용자에게 노출되면
+# 디버그성 텍스트로 보이니 최종 답변 조립 시 걸러낸다.
+_THINKING_TAG_RE = re.compile(r"<thinking>.*?</thinking>\s*", re.DOTALL)
 
 SYSTEM_PROMPT = """너는 '재무 Agent'다. DART 사업보고서의 재무 데이터를 근거로 기업의 재무 수치를 조회·계산·비교해서 설명한다.
 오늘 날짜: {today}
@@ -140,7 +146,8 @@ class FinancialAgent:
                 model=self.model, max_tokens=2048, system=system, tools=TOOLS, messages=messages
             )
             if response.stop_reason != "tool_use":
-                result.answer = "".join(b.text for b in response.content if b.type == "text").strip()
+                text = "".join(b.text for b in response.content if b.type == "text")
+                result.answer = _THINKING_TAG_RE.sub("", text).strip()
                 return result
 
             messages.append({"role": "assistant", "content": response.content})

@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from agent.financial.dart_financials import FS_CONSOLIDATED, FinancialClient, parse_amount, parse_key_accounts
+from agent.financial.dart_financials import CorpInfo, FS_CONSOLIDATED, FinancialClient, parse_amount, parse_key_accounts
 from agent.financial.ratios import compute_ratio
 from tests.conftest import make_rows
 
@@ -47,6 +47,18 @@ def test_compute_ratio_missing_or_zero_is_not_guessed():
 def test_compute_ratio_unknown_type():
     with pytest.raises(ValueError):
         compute_ratio("per", {})
+
+
+def test_corp_index_includes_unlisted_companies(tmp_path):
+    # 비바리퍼블리카(토스)처럼 stock_code가 없는 대형 비상장사도 검색 대상에 남아야 한다
+    # (2026-10, 상장사만 거르던 필터를 없앰 - 실제로 토스는 2023년부터 사업보고서 데이터가 있음)
+    client = FinancialClient(api_key="test-key", cache_dir=str(tmp_path))
+    client.fetch_corp_codes = lambda: [
+        CorpInfo("00000001", "상장사", "005930", "20250101"),
+        CorpInfo("00000002", "비상장사", None, "20250101"),
+    ]
+    index = client.corp_index()
+    assert {c.corp_name for c in index} == {"상장사", "비상장사"}
 
 
 # --- fetch_key_accounts의 Postgres 캐시 계층 (DB는 항상 mock, 실제 연결 없음) -----------

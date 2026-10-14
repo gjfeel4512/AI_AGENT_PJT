@@ -269,3 +269,13 @@ def test_ask_logs_one_structured_summary_line(fake_client, caplog):
     assert payload["finished"] is True
     assert payload["turns"] == 1
     assert "elapsed_s" in payload
+
+
+def test_ask_strips_leaked_thinking_tag_from_answer(fake_client):
+    # Nova가 answer 텍스트 안에 <thinking>...</thinking>를 그대로 섞어 내놓는 경우가 있다 -
+    # 사용자에게 디버그성 텍스트가 노출되지 않도록 걸러내야 한다
+    llm = ScriptedLLM([SimpleNamespace(stop_reason="end_turn", content=[
+        _text("<thinking>내부 추론 내용</thinking>\n\n실제 답변입니다.")
+    ])])
+    result = FinancialAgent(llm=llm, dart=fake_client).ask("질문")
+    assert result.answer == "실제 답변입니다."

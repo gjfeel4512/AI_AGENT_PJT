@@ -125,7 +125,12 @@ class FinancialClient(DartClient):
 
     # --- 기업 검색 -------------------------------------------------------
     def corp_index(self) -> list[CorpInfo]:
-        """상장사만 담은 기업 목록. 처음 한 번만 DART에서 받고 이후엔 로컬 캐시를 쓴다."""
+        """DART 공시대상 전체 기업 목록(상장사 + 비상장 사업보고서 제출대상법인 포함).
+
+        비바리퍼블리카(토스)처럼 비상장인데도 주주수/자산총액 요건으로 사업보고서를 내는
+        대형 비상장사도 검색되게, 상장 여부로 거르지 않는다(stock_code 유무와 무관하게 전부
+        포함 - 2026-10 확인: 비바리퍼블리카도 2023년부터 사업보고서 데이터가 실제로 있음).
+        처음 한 번만 DART에서 받고 이후엔 로컬 캐시를 쓴다."""
         if self._corps is not None:
             return self._corps
         cache_file = self.cache_dir / "corp_codes.json"
@@ -133,13 +138,13 @@ class FinancialClient(DartClient):
             data = json.loads(cache_file.read_text(encoding="utf-8"))
             self._corps = [CorpInfo(**item) for item in data]
             return self._corps
-        listed = [c for c in self.fetch_corp_codes() if c.stock_code]
+        all_corps = self.fetch_corp_codes()
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         cache_file.write_text(
-            json.dumps([c.__dict__ for c in listed], ensure_ascii=False), encoding="utf-8"
+            json.dumps([c.__dict__ for c in all_corps], ensure_ascii=False), encoding="utf-8"
         )
-        self._corps = listed
-        return listed
+        self._corps = all_corps
+        return all_corps
 
     def find_company(self, query: str, limit: int = 5) -> list[CorpInfo]:
         """회사명, 6자리 종목코드, 8자리 corp_code 중 무엇이든 받아서 후보를 돌려준다."""

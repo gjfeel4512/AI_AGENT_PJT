@@ -60,6 +60,7 @@ python -m agent.cli "삼성전자와 SK하이닉스의 최근 3개년 영업이�
 - 턴 횟수(`max_turns`) 말고 전체 실행시간도 예산으로 둔다(`max_seconds`, 기본 600초, `AGENT_MAX_SECONDS`로 조정). 로컬 CPU 모델은 질문이 복잡하면 턴당 수십초~분이 걸려서, 턴 수만으론 "너무 오래 걸리고 있다"를 못 잡기 때문.
 - 한 턴 안에서 도구를 몇 번까지 부를 수 있는지도 따로 제한한다(`max_tool_calls_per_turn`, 기본 10회, `AGENT_MAX_TOOL_CALLS_PER_TURN`로 조정). 로컬 모델이 같은 도구를 한 턴에 20번 넘게 중복 호출하는 걸 실제로 봐서 추가 — 턴 수 제한과는 별개 문제라 따로 막아야 한다. 한도를 넘으면 초과분은 실행하지 않고 "한도 초과" 에러를 돌려줘서 모델이 다음 턴에 스스로 조정하게 한다.
 - AWS 배포(`LLM_PROVIDER=bedrock`)는 Claude가 아니라 Amazon Nova Lite/Pro를 쓴다 — 이 계정 공유 IAM 정책에 `aws-marketplace:*`가 없어서 Claude-on-Bedrock은 `AccessDeniedException`으로 막혀있고(2026-10-13 확인), 1st-party 모델인 Nova는 Marketplace 구독이 필요 없어 바로 된다.
+- `search_company`/`find_company`는 **상장사로 안 거른다** — 비바리퍼블리카(토스)처럼 비상장인데도 주주수/자산총액 요건(자본시장법 159조)으로 사업보고서를 내는 대형 비상장사도 검색·조회된다(2026-10 확인: 토스는 2023년부터 데이터 있음). 대신 DART 전체 공시대상 회사(~12만개, 상장은 그중 ~4천개)를 다 인덱싱해서 `find_company`의 substring 폴백이 흔한 단어가 포함된 회사명(예: "토스"만 검색하면 무관한 회사가 섞여 나옴)에는 노이즈가 늘어난다 — 정확한 법인명으로 검색하면 exact match가 먼저 걸려서 문제없다.
 
 ## 한계 (알고 쓰기)
 
