@@ -137,6 +137,8 @@ class DartClient:
                 raise DartApiError(f"DART API 오류 status={status} message={data.get('message')}")
 
             for item in data.get("list", []):
+                # list.json 응답 항목에는 pblntf_ty가 안 들어있다(요청 필터 값일 뿐 echo 안 됨,
+                # 2026-10-14 실제 응답으로 확인) - 요청 때 쓴 값을 그대로 붙여준다.
                 filings.append(
                     Filing(
                         corp_code=item["corp_code"],
@@ -144,7 +146,7 @@ class DartClient:
                         rcept_no=item["rcept_no"],
                         report_nm=item["report_nm"],
                         rcept_dt=item["rcept_dt"],
-                        pblntf_ty=item["pblntf_ty"],
+                        pblntf_ty=pblntf_ty,
                     )
                 )
 

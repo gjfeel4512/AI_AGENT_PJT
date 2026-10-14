@@ -1,5 +1,5 @@
 import os
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from pipeline.dart_client import DartClient
 
@@ -27,6 +27,30 @@ def test_session_retries_on_transient_server_errors():
 
     assert retry.total == 3
     assert {429, 500, 502, 503, 504} <= set(retry.status_forcelist)
+
+
+def test_search_filings_parses_real_response_shape_without_pblntf_ty():
+    # 실제 DART list.json 응답 항목에는 pblntf_ty가 없다(요청 필터 값일 뿐 echo 안 됨,
+    # 2026-10-14 실제 호출로 확인) - 요청 때 쓴 값을 Filing에 붙여줘야 한다.
+    client = DartClient(api_key="test-key")
+    fake_response = MagicMock()
+    fake_response.json.return_value = {
+        "status": "000",
+        "total_page": 1,
+        "list": [
+            {
+                "corp_code": "00126380", "corp_name": "삼성전자", "stock_code": "005930",
+                "corp_cls": "Y", "report_nm": "사업보고서 (2025.12)",
+                "rcept_no": "20260310002820", "flr_nm": "삼성전자", "rcept_dt": "20260310", "rm": "연",
+            }
+        ],
+    }
+    client._get = MagicMock(return_value=fake_response)
+
+    filings = client.search_filings(corp_code="00126380", bgn_de="20260101", end_de="20261014", pblntf_ty="A")
+    assert len(filings) == 1
+    assert filings[0].rcept_no == "20260310002820"
+    assert filings[0].pblntf_ty == "A"
 
 
 if __name__ == "__main__":

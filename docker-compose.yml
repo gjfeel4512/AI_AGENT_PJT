@@ -59,6 +59,9 @@ services:
       AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
+      # 내부 스케줄링/DB 타임스탬프는 UTC로 유지(Airflow 공식 권장 - DST/스케줄 버그 방지).
+      # 웹 UI 표시만 한국시간으로 바꾼다.
+      AIRFLOW__WEBSERVER__DEFAULT_UI_TIMEZONE: Asia/Seoul
       # DAG(pipeline/*)이 쓰는 값들. DART_API_KEY는 .env에서 채움
       DART_API_KEY: ${DART_API_KEY}
       # vector-db 접속 정보. 5432는 컨테이너 내부 포트(호스트 노출용 5433과 다름)

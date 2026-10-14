@@ -151,3 +151,5 @@ EKS를 세션 종료 시 `terraform destroy -target="module.eks"`로 내리는 �
 - 공시 원문 다운로드/파싱 워커 (`document_chunks.content`를 채우는 게 없어서 `vector_search` 도구가 항상 빈 결과)
 - 공시팀 파이프라인과 재무 Agent 간 연동 방식 확정 — 재무 Agent가 지금 1회성 k8s Job(CLI)으로만 테스트돼서, 다른 Agent가 호출할 방법이 아직 없음
 - 이상치 탐지를 z-score에서 IsolationForest로 교체 — 업종당 피어가 지금 최대 9개뿐이고 지표도 1개 스칼라라 트리 모델을 쓸 이유가 없음. 피어를 수십~수백 개로 늘리고 여러 재무비율을 동시에 벡터로 넣을 때(마진+부채비율+성장률 조합 이상 탐지) 다시 검토
+- (전체 상장사 확장 시) `dart_financial_ratio_batch`의 순차 for문을 병렬 처리로 교체 — Airflow dynamic task mapping(`.expand()`) 또는 Kafka 컨슈머 워커 패턴. 지금은 파일럿 40개사(그마저도 변경 감지로 추려진 소수만)라 순차로 충분하지만, 2,700개사 이상으로 늘면 한 회사가 느려지거나 실패할 때 전체가 막힘
+- (전체 상장사 확장 시) S3/MinIO Bronze 레이어 재도입 — 지금은 DART 응답을 파싱한 결과만 `agent_financial_cache`에 저장해서, 계정 매핑(ACCOUNT_ALIASES) 버그나 새 계정 추가 시 DART를 전부 다시 호출해야 함. 원본 JSON을 `corp_code`/`bsns_year`별로 S3에 쌓아두면 재처리가 DART 재호출 없이 가능. 파일럿 규모(40개사)에서는 재호출 비용이 싸서 당장은 생략
