@@ -187,6 +187,33 @@ def test_detect_financial_anomaly_explains_when_sample_insufficient(mock_detect)
     assert "샘플이 부족" in out["note"]
 
 
+class IndicatorFakeClient(FakeFinancialClient):
+    """DART 자체 재무지표 조회(get_financial_indicators) 테스트용 - fetch_financial_indicators만
+    흉내낸다(실제 HTTP 호출 없음)."""
+
+    def __init__(self, indicators: dict):
+        super().__init__()
+        self._indicators = indicators
+
+    def fetch_financial_indicators(self, corp_code, bsns_year):
+        return self._indicators
+
+
+def test_get_financial_indicators_returns_data_with_source_from_accounts():
+    out = run_tool(
+        IndicatorFakeClient({"수익성": {"순이익률": 13.55}, "안정성": {"부채비율": 29.94}}),
+        "get_financial_indicators", {"company": "테스트전자", "bsns_year": 2024},
+    )
+    assert out["indicators"] == {"수익성": {"순이익률": 13.55}, "안정성": {"부채비율": 29.94}}
+    assert out["source"]["rcept_no"] == "20250311000001"  # fetch_key_accounts에서 가져온 출처
+
+
+def test_get_financial_indicators_has_note_when_nothing_available():
+    out = run_tool(IndicatorFakeClient({}), "get_financial_indicators",
+                    {"company": "테스트전자", "bsns_year": 2024})
+    assert "데이터가 없습니다" in out["note"]
+
+
 # --- 가짜 LLM: 스크립트대로 응답한다 -------------------------------------------
 def _tool_use(call_id, name, args):
     return SimpleNamespace(type="tool_use", id=call_id, name=name, input=args)

@@ -11,8 +11,6 @@ from __future__ import annotations
 
 from typing import Optional
 
-from sklearn.ensemble import IsolationForest
-
 from agent.financial.dart_financials import FS_CONSOLIDATED, FinancialClient
 from agent.financial.ratios import compute_ratio
 from pipeline.config.pilot_companies import PILOT_COMPANIES
@@ -60,6 +58,10 @@ def detect_multivariate_anomaly(client: FinancialClient, sector: str, stock_code
     key = (stock_code, str(bsns_year))
     if key not in labels or len(rows) < MIN_SAMPLE_SIZE:
         return None
+
+    # scikit-learn(+numpy/scipy)은 무겁다(import만으로 수십MB) - 이 도구가 실제로 쓰일 때만
+    # 들여서, 단순 비율 조회처럼 이 함수를 안 타는 요청에는 그 비용을 안 물린다.
+    from sklearn.ensemble import IsolationForest
 
     model = IsolationForest(n_estimators=200, contamination="auto", random_state=0)
     model.fit(rows)

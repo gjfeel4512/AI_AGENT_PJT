@@ -121,3 +121,56 @@ def test_fetch_key_accounts_range_drops_the_whole_call_window_on_no_data():
     client.fetch_key_accounts = fake_fetch
     years = client.fetch_key_accounts_range("00000001", latest_year=2024, num_years=10)
     assert set(years) == {"2024", "2023", "2022", "2018", "2017", "2016", "2015"}
+
+
+# --- fetch_financial_indicators: DART 자체 계산 재무지표(수익성/안정성/성장성/활동성) ------
+
+def _indicator_response(items):
+    return MagicMock(json=lambda: {"status": "000", "list": items})
+
+
+def test_fetch_financial_indicators_parses_and_filters_empty_values():
+    client = FinancialClient(api_key="test-key")
+    # 호출 순서는 INDICATOR_CATEGORIES 순서(수익성/안정성/성장성/활동성) 그대로
+    client._get = MagicMock(side_effect=[
+        _indicator_response([
+            {"idx_nm": "순이익률", "idx_val": "13.551"},
+            {"idx_nm": "세전계속사업이익률", "idx_val": ""},  # 빈 값은 빠져야 함
+        ]),
+        _indicator_response([{"idx_nm": "부채비율", "idx_val": "29.937"}]),
+        _indicator_response([{"idx_nm": "매출액증가율(YoY)", "idx_val": "10.88"}]),
+        _indicator_response([{"idx_nm": "총자산회전율", "idx_val": "61.695"}]),
+    ])
+
+    result = client.fetch_financial_indicators("00126380", 2025)
+
+    assert result == {
+        "수익성": {"순이익률": 13.551},
+        "안정성": {"부채비율": 29.937},
+        "성장성": {"매출액증가율(YoY)": 10.88},
+        "활동성": {"총자산회전율": 61.695},
+    }
+
+
+def test_fetch_financial_indicators_skips_category_with_no_data():
+    client = FinancialClient(api_key="test-key")
+    client._get = MagicMock(side_effect=[
+        MagicMock(json=lambda: {"status": "013", "message": "조회된 데이타가 없습니다."}),  # 수익성 없음
+        _indicator_response([{"idx_nm": "부채비율", "idx_val": "29.937"}]),
+        MagicMock(json=lambda: {"status": "013"}),
+        MagicMock(json=lambda: {"status": "013"}),
+    ])
+
+    result = client.fetch_financial_indicators("00126380", 2025)
+
+    assert result == {"안정성": {"부채비율": 29.937}}
+
+
+def test_fetch_financial_indicators_raises_on_real_api_error():
+    from pipeline.dart_client import DartApiError
+
+    client = FinancialClient(api_key="test-key")
+    client._get = MagicMock(return_value=MagicMock(json=lambda: {"status": "800", "message": "서버 오류"}))
+
+    with pytest.raises(DartApiError):
+        client.fetch_financial_indicators("00126380", 2025)

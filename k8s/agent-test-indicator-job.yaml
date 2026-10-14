@@ -1,0 +1,27 @@
+# get_financial_indicators 도구 실사용 검증용 1회성 Job. 확인 끝나면 지울 것.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agent-test-indicator
+  namespace: agent
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: agent-service
+      restartPolicy: Never
+      containers:
+        - name: agent
+          image: 827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-agent:latest
+          args: ["삼성전자의 이자보상배율이랑 배당성향 알려줘", "-v"]
+          env:
+            - name: LLM_PROVIDER
+              value: bedrock
+            - name: BEDROCK_REGION
+              value: us-west-1
+            - name: BEDROCK_MODEL_ID
+              value: us.anthropic.claude-haiku-4-5-20251001-v1:0
+            - name: VECTOR_DB_SECRET_ARN
+              value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-vector-db-agent-app-credentials-aXB2qa
+            - name: DART_API_KEY_SECRET_ARN
+              value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-dart-api-key-na1QKM

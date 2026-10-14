@@ -14,6 +14,8 @@ AI_AGENT_PJT/
 .DS_Store
 Thumbs.db
 .vscode/
+# Office(Excel/Word) 파일을 열어두면 생기는 잠금 임시파일
+~$*
 
 # 환경 변수 (비밀번호, DART_API_KEY 등 비밀 값 포함 — 절대 커밋 금지)
 .env

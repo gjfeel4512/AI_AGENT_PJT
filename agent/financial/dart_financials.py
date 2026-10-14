@@ -23,6 +23,14 @@ REPRT_ANNUAL = "11011"  # 사업보고서
 FS_CONSOLIDATED = "CFS"  # 연결재무제표
 FS_SEPARATE = "OFS"  # 별도(개별)재무제표
 
+# fnlttCmpnyIndx.json(단일회사 전체 재무지표)의 카테고리 코드.
+INDICATOR_CATEGORIES: dict[str, str] = {
+    "수익성": "M210000",
+    "안정성": "M220000",
+    "성장성": "M230000",
+    "활동성": "M240000",
+}
+
 # 우리가 쓰는 내부 키 -> DART account_nm 후보 (공백 제거 후 비교)
 ACCOUNT_ALIASES: dict[str, list[str]] = {
     "revenue": ["매출액", "수익(매출액)", "영업수익"],
@@ -189,6 +197,38 @@ class FinancialClient(DartClient):
         result = parse_key_accounts(data.get("list", []), bsns_year, fs_div)
         self._accounts_cache[cache_key] = result
         self._write_db_cache(corp_code, bsns_year, fs_div, result)
+        return result
+
+    def fetch_financial_indicators(self, corp_code: str, bsns_year: int) -> dict[str, dict[str, float]]:
+        """DART가 자체 계산해둔 재무지표(수익성/안정성/성장성/활동성, 50개+)를 가져온다.
+
+        calc_financial_ratio/ratios.py가 계정값으로 직접 나눠서 계산하는 것과는 별개 소스라
+        교차검증용으로도 쓸 수 있고, 이자보상배율·당좌비율·배당성향·재고자산회전율처럼 우리가
+        안 만든 지표도 여기 있다. 금융업종은 매출액 기반 지표(순이익률 등)가 DART 쪽 계산에서도
+        비어있다(ROE 등 자본 기반 지표는 정상) - fnlttSinglAcnt.json과 같은 근본 원인으로 보임.
+        카테고리별로 데이터가 없으면(STATUS_NO_DATA) 그 카테고리만 건너뛴다."""
+        result: dict[str, dict[str, float]] = {}
+        for category, idx_cl_code in INDICATOR_CATEGORIES.items():
+            data = self._get(
+                "fnlttCmpnyIndx.json", corp_code=corp_code, bsns_year=str(bsns_year),
+                reprt_code=REPRT_ANNUAL, idx_cl_code=idx_cl_code,
+            ).json()
+            status = data.get("status")
+            if status == STATUS_NO_DATA:
+                continue
+            if status != STATUS_OK:
+                raise DartApiError(f"DART API 오류 status={status} message={data.get('message')}")
+            values: dict[str, float] = {}
+            for item in data.get("list", []):
+                raw = item.get("idx_val")
+                if not raw:
+                    continue
+                try:
+                    values[item["idx_nm"]] = float(raw)
+                except ValueError:
+                    continue
+            if values:
+                result[category] = values
         return result
 
     def fetch_key_accounts_range(

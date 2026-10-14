@@ -1,5 +1,5 @@
-"""재무 Agent가 호출하는 도구 5개: 기업 검색 / 재무제표 조회(+성장률) / 재무비율 계산(+업종 이상치 탐지/순위/듀폰 분해) /
-다변량 이상치 탐지(IsolationForest) / 공시 원문 검색.
+"""재무 Agent가 호출하는 도구 6개: 기업 검색 / 재무제표 조회(+성장률) / 재무비율 계산(+업종 이상치 탐지/순위/듀폰 분해) /
+다변량 이상치 탐지(IsolationForest) / DART 자체 재무지표(수익성/안정성/성장성/활동성) / 공시 원문 검색.
 
 각 도구는 항상 dict를 돌려준다. 실패해도 예외를 던지지 않고 {"error": ..., "hint": ...}를 돌려줘서,
 Agent가 오류를 읽고 스스로 다시 시도(예: 이전 연도로 재조회)할 수 있게 한다.
@@ -118,6 +118,24 @@ TOOLS: list[dict] = [
             "required": ["company", "bsns_year"],
         },
     },
+    {
+        "name": "get_financial_indicators",
+        "description": (
+            "DART가 자체 계산해둔 재무지표(수익성/안정성/성장성/활동성, 50개 이상)를 조회한다. "
+            "calc_financial_ratio가 직접 계산하는 것과는 별개 소스라 교차검증용으로도 쓸 수 있고, "
+            "이자보상배율·당좌비율·배당성향·재고자산회전율처럼 calc_financial_ratio에 없는 지표도 "
+            "여기 있다. 금융업종은 매출액 기반 지표(순이익률 등)가 비어있을 수 있다(ROE 등은 정상 - "
+            "지어내지 말고 없으면 없다고 말한다)."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "company": {"type": "string", "description": "회사명 또는 종목코드"},
+                "bsns_year": {"type": "integer", "description": "사업연도"},
+            },
+            "required": ["company", "bsns_year"],
+        },
+    },
 ]
 
 
@@ -183,6 +201,30 @@ def get_financial_statements(client: FinancialClient, company: str, bsns_year: i
         "years": data["years"],
         "growth": compute_growth(data["years"]),
         "source": _source(data["rcept_no"]),
+    }
+
+
+def get_financial_indicators(client: FinancialClient, company: str, bsns_year: int) -> dict:
+    corp, error = _resolve_company(client, company)
+    if error:
+        return error
+    indicators = client.fetch_financial_indicators(corp.corp_code, int(bsns_year))
+    if not indicators:
+        return {
+            "company": corp.corp_name,
+            "stock_code": corp.stock_code,
+            "note": "해당 연도 재무지표 데이터가 없습니다.",
+            "hint": f"bsns_year를 {int(bsns_year) - 1}로 바꿔 다시 시도하세요.",
+        }
+    # 이 지표 API 응답엔 rcept_no가 없어서, 같은 연도 주요계정 조회(보통 캐시 히트)에서 가져온다.
+    _, accounts, _ = _fetch(client, company, bsns_year, "consolidated")
+    source = _source(accounts["rcept_no"]) if accounts else {"report": "사업보고서", "rcept_no": None, "url": None}
+    return {
+        "company": corp.corp_name,
+        "stock_code": corp.stock_code,
+        "bsns_year": str(bsns_year),
+        "indicators": indicators,
+        "source": source,
     }
 
 
@@ -351,6 +393,8 @@ def run_tool(client: FinancialClient, name: str, args: dict) -> dict:
             )
         if name == "detect_financial_anomaly":
             return detect_financial_anomaly(client, args["company"], args["bsns_year"])
+        if name == "get_financial_indicators":
+            return get_financial_indicators(client, args["company"], args["bsns_year"])
         if name == "vector_search":
             return vector_search(args["query"], args.get("top_k", 5))
         return {"error": f"알 수 없는 도구입니다: {name}"}
