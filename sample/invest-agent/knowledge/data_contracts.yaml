@@ -1,0 +1,69 @@
+# ─────────────────────────────────────────────────────────────
+# data_contracts.yaml : 조회 결과의 "표준 형태"
+#   - API마다 응답 필드명이 달라도 여기 정의한 필드로 바꿔서 넘긴다
+#   - mapping 은 API별 원본 필드 → 표준 필드
+#   - 세 Agent(시세·재무·보고서)가 주고받는 약속이기도 하다
+# ─────────────────────────────────────────────────────────────
+version: 0.1.0
+
+contracts:
+  investor_flow:
+    desc: 투자자별 매매 동향 1건
+    fields:
+      market_or_code: { type: str,  required: true }
+      date:           { type: date, required: true }
+      investor_type:  { type: enum, values_from: vocabulary.axes.investor_type, required: true }
+      net_buy_amount: { type: int,  unit: 백만원, required: true }
+      net_buy_volume: { type: int,  unit: 주 }
+    mapping:
+      kis.investor_daily_by_market:     # 응답 필드명은 실제 호출 결과로 확정 (TODO)
+        date: TODO
+        net_buy_amount:
+          foreign: TODO
+          institution: TODO
+          individual: TODO
+
+  price_quote:
+    desc: 현재가 1건
+    fields:
+      stock_code:  { type: str, required: true }
+      price:       { type: int, unit: 원, required: true }
+      change:      { type: int, unit: 원 }
+      change_rate: { type: float, unit: "%" }
+      as_of:       { type: datetime, required: true }
+    mapping:
+      kis.inquire_price:
+        price: stck_prpr
+        change: prdy_vrss
+        change_rate: prdy_ctrt
+
+  financial_item:
+    desc: 재무 항목 1건 (기업 · 지표 · 기간 · 기준)
+    fields:
+      corp_code:  { type: str, required: true }
+      metric_id:  { type: str, required: true }    # DART account_id (공통 지표 ID)
+      metric_nm:  { type: str }
+      period:     { type: str, required: true }    # 예: 2025
+      basis:      { type: enum, values: [CFS, OFS], required: true }   # 연결 / 별도
+      amount:     { type: int, unit: 원, required: true }
+    mapping:
+      db.fin_statement:                 # RDS 컬럼명 = DART 응답 필드명 그대로 적재
+        metric_id: account_id
+        metric_nm: account_nm
+        period: bsns_year
+        basis: fs_div
+        amount: thstrm_amount
+
+  news_item:
+    desc: 웹 검색 결과 1건 (보고서 근거)
+    fields:
+      title:     { type: str, required: true }
+      url:       { type: str, required: true }
+      published: { type: date }
+      snippet:   { type: str }
+    mapping:
+      web.search:
+        title: title
+        url: url
+        published: published_date
+        snippet: content

@@ -1,0 +1,35 @@
+# ─────────────────────────────────────────────────────────────
+# plan_rules.yaml : API를 부르기 "전"에 검사하는 규칙 (validate_plan 노드)
+#   when       : 언제 이 규칙을 적용하는지 (질문 분해 결과 기준)
+#   require    : 만족해야 하는 조건 (engine/checks.py 의 부품 이름)
+#   on_failure : 실패 시 행동 = LangGraph 조건부 분기 이름
+# ─────────────────────────────────────────────────────────────
+version: 0.1.0
+
+rules:
+  - id: block_order
+    desc: 주문 의도는 이번 범위에서 실행하지 않는다
+    when: { action: order }
+    require: [never]
+    on_failure: refuse
+    message: 주문은 지원하지 않습니다. 조회만 가능합니다.
+
+  - id: market_needs_market_code
+    desc: 시장 대상 질문은 시장(KOSPI/KOSDAQ)이 정해져야 한다
+    when: { target: market }
+    require: [has_slot: market]
+    on_failure: ask_user
+    message: 어느 시장을 볼까요? (코스피 / 코스닥)
+
+  - id: stock_needs_code
+    desc: 종목 대상 질문은 종목코드가 마스터에서 확정돼야 한다
+    when: { target: stock }
+    require: [has_slot: stock_code]
+    on_failure: ask_user
+    message: 어떤 종목인지 알려 주세요.
+
+  - id: tags_must_match
+    desc: 선택한 API의 태그가 질문 분해 결과와 모두 맞아야 한다
+    when: {}
+    require: [api_tags_cover_intent]
+    on_failure: replan
