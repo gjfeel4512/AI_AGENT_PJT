@@ -52,3 +52,13 @@ output "github_actions_role_arn" {
   description = "GitHub Actions 워크플로우(.github/workflows/cd.yml)의 role-to-assume에 넣을 값"
   value       = module.cicd.github_actions_role_arn
 }
+
+output "alb_controller_role_arn" {
+  description = "k8s ServiceAccount(aws-load-balancer-controller)의 eks.amazonaws.com/role-arn annotation에 쓸 값"
+  value       = module.alb_controller.role_arn
+}
+
+output "agent_api_alb_security_group_id" {
+  description = "agent-api Ingress 매니페스트의 alb.ingress.kubernetes.io/security-groups에 쓸 값"
+  value       = module.alb_controller.security_group_id
+}
