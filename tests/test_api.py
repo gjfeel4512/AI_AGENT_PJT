@@ -49,3 +49,27 @@ def test_ask_rejects_missing_question_field():
     client = TestClient(app)
     resp = client.post("/ask", json={})
     assert resp.status_code == 422
+
+
+def test_financials_returns_structured_years():
+    fake_result = {
+        "company": "삼성전자", "stock_code": "005930", "unit": "원",
+        "years": {"2024": {"revenue": 1000, "operating_income": 100, "net_income": 80}},
+    }
+    with patch("agent.api.get_financial_statements_range", return_value=fake_result) as mock_fn:
+        client = TestClient(app)
+        resp = client.post("/financials", json={"company": "삼성전자", "years": 5})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["years"]["2024"] == {"revenue": 1000, "operating_income": 100, "net_income": 80}
+    mock_fn.assert_called_once_with(mock_fn.call_args[0][0], "삼성전자", 5)
+
+
+def test_financials_returns_404_for_unknown_company():
+    with patch("agent.api.get_financial_statements_range", return_value={"error": "회사를 찾지 못했습니다."}):
+        client = TestClient(app)
+        resp = client.post("/financials", json={"company": "없는회사"})
+
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "회사를 찾지 못했습니다."

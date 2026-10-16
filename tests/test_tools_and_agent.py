@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from agent.finance_agent import FinancialAgent
 from agent.financial.dart_financials import CorpInfo
-from agent.financial.tools import run_tool
+from agent.financial.tools import get_financial_statements_range, run_tool
 from tests.conftest import FakeFinancialClient
 
 
@@ -51,6 +51,19 @@ def test_tool_errors_are_returned_not_raised(fake_client):
     assert "error" in bad
     assert "error" in run_tool(fake_client, "no_such_tool", {})
     assert "error" in run_tool(fake_client, "get_financial_statements", {"company": "테스트전자"})
+
+
+def test_get_financial_statements_range_returns_only_requested_metrics(fake_client):
+    out = get_financial_statements_range(fake_client, "테스트전자", years=5)
+    assert out["company"] == "테스트전자" and out["stock_code"] == "111111"
+    assert out["years"]
+    for accounts in out["years"].values():
+        assert set(accounts) <= {"revenue", "operating_income", "net_income"}
+
+
+def test_get_financial_statements_range_rejects_unknown_company(fake_client):
+    out = get_financial_statements_range(fake_client, "없는회사", years=5)
+    assert "error" in out
 
 
 class SectorFakeClient(FakeFinancialClient):

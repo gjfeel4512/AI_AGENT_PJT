@@ -14,12 +14,15 @@ agent/cli.py는 사람이 터미널에서 질문 하나 던지고 끝나는 1회
 from __future__ import annotations
 
 import logging
+from typing import Optional
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from agent.env import load_env
 from agent.finance_agent import FinancialAgent
+from agent.financial.dart_financials import FinancialClient
+from agent.financial.tools import get_financial_statements_range
 
 load_env()
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -29,6 +32,7 @@ app = FastAPI(title="재무 Agent API")
 # 요청마다 새로 안 만든다 - DART corp_code 인덱스 등 인스턴스 내부 캐시가 요청 사이에 유지돼야
 # 매번 재조회를 안 한다. uvicorn 기본(싱글 워커)에서는 공유해도 안전한 수준의 느슨한 동시성이면 충분.
 _agent = FinancialAgent()
+_dart_client = FinancialClient()  # /financials는 LLM을 안 거쳐서 FinancialAgent 내부 클라이언트와 별개로 둠
 
 
 class AskRequest(BaseModel):
@@ -40,6 +44,20 @@ class AskResponse(BaseModel):
     sources: list[dict]
     turns: int
     finished: bool
+
+
+class FinancialsRequest(BaseModel):
+    company: str
+    years: int = 5
+
+
+class FinancialsResponse(BaseModel):
+    company: str
+    stock_code: Optional[str] = None
+    unit: Optional[str] = None
+    years: Optional[dict] = None
+    note: Optional[str] = None
+    error: Optional[str] = None
 
 
 @app.get("/health")
@@ -57,3 +75,17 @@ def ask(request: AskRequest) -> AskResponse:
         logger.exception("agent.ask 실패")
         raise HTTPException(status_code=500, detail="질문을 처리하는 중 오류가 발생했습니다.") from exc
     return AskResponse(answer=result.answer, sources=result.sources, turns=result.turns, finished=result.finished)
+
+
+@app.post("/financials", response_model=FinancialsResponse, response_model_exclude_none=True)
+def financials(request: FinancialsRequest) -> FinancialsResponse:
+    """최근 N개년 매출액/영업이익/당기순이익만 구조화해서 돌려준다 - 리포트 등에서 숫자를
+    그대로 쓰려는 다른 Agent용. /ask는 자연어 답변이라 숫자를 안정적으로 파싱하기 어렵다."""
+    try:
+        result = get_financial_statements_range(_dart_client, request.company, request.years)
+    except Exception as exc:
+        logger.exception("get_financial_statements_range 실패")
+        raise HTTPException(status_code=500, detail="데이터를 가져오는 중 오류가 발생했습니다.") from exc
+    if "error" in result:
+        raise HTTPException(status_code=404, detail=result["error"])
+    return FinancialsResponse(**result)

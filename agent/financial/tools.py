@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import statistics
+from datetime import date
 from typing import Optional
 
 import requests
@@ -201,6 +202,28 @@ def get_financial_statements(client: FinancialClient, company: str, bsns_year: i
         "years": data["years"],
         "growth": compute_growth(data["years"]),
         "source": _source(data["rcept_no"]),
+    }
+
+
+def get_financial_statements_range(client: FinancialClient, company: str, years: int = 5) -> dict:
+    """최근 N개년 매출액/영업이익/당기순이익만 구조화해서 돌려준다 - 보고서 등 다른 Agent가
+    자연어 답변을 파싱하지 않고 숫자만 바로 쓰려는 용도(agent/api.py의 /financials가 호출).
+    사업보고서는 결산 다음 해에 공시되므로 최신 확정 연도는 작년이다. Agent의 도구 목록(TOOLS)에는
+    일부러 안 올린다 - LLM이 호출하는 게 아니라 HTTP 요청이 바로 호출하는 전용 경로."""
+    corp, error = _resolve_company(client, company)
+    if error:
+        return error
+    latest_year = date.today().year - 1
+    all_years = client.fetch_key_accounts_range(corp.corp_code, latest_year, years)
+    filtered_years = {
+        year: {k: v for k, v in accounts.items() if k in ("revenue", "operating_income", "net_income") and v is not None}
+        for year, accounts in all_years.items()
+    }
+    return {
+        "company": corp.corp_name,
+        "stock_code": corp.stock_code,
+        "unit": "원",
+        "years": filtered_years,
     }
 
 
