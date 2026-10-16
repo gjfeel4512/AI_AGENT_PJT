@@ -1,0 +1,27 @@
+# agent-api를 ALB로 외부에 노출하는 Ingress. AWS Load Balancer Controller가 이걸 보고
+# 실제 ALB를 자동으로 만든다. security-groups는 `terraform output agent_api_alb_security_group_id`
+# (팀 IP만 허용), subnets는 `terraform output public_subnet_ids`로 확인한 값.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agent-api
+  namespace: agent
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/security-groups: sg-0a32701194a157e76
+    alb.ingress.kubernetes.io/subnets: subnet-0a14be5beea0ce73c,subnet-00fbece7be7c2a45e
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agent-api
+                port:
+                  number: 8000

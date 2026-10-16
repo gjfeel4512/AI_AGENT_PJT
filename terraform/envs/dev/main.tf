@@ -69,5 +69,32 @@ module "cicd" {
   ecr_repository_arn = module.agent_service.ecr_repository_arn
 }
 
+module "alb_controller" {
+  source = "../../modules/alb-controller"
+
+  project_name = var.project_name
+  environment  = var.environment
+
+  vpc_id            = module.network.vpc_id
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  oidc_provider_url = module.eks.oidc_provider_url
+  allowed_cidrs     = var.eks_public_access_cidrs # 같은 팀 네트워크 경계 재사용
+}
+
+# ALB -> agent-api 파드 인바운드 허용. Fargate 파드는 EKS가 자동 생성하는
+# cluster_security_group_id에 속하는데(eks 모듈 참고), agent-api ALB는 alb_controller
+# 모듈의 전용 SG를 쓰므로 그 둘을 여기(root)에서 연결한다 - eks/alb_controller 모듈끼리
+# 서로 참조하게 하면 순환 의존성이 생겨서 root에 둠. 2026-10-16: 이게 없어서 ALB 헬스체크가
+# Target.Timeout으로 계속 실패했었음.
+resource "aws_security_group_rule" "agent_api_from_alb" {
+  type                     = "ingress"
+  description              = "agent-api access from its ALB"
+  from_port                = 8000
+  to_port                  = 8000
+  protocol                 = "tcp"
+  security_group_id        = module.eks.cluster_security_group_id
+  source_security_group_id = module.alb_controller.security_group_id
+}
+
 # Kafka(MSK)/Airflow는 당분간 로컬 docker-compose에 남겨두기로 결정 (2026-10-13).
 # 추후 MWAA/MSK로 옮길 때 이 파일에 모듈을 추가.

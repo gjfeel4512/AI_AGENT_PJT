@@ -35,6 +35,11 @@ spec:
               value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-vector-db-agent-app-credentials-aXB2qa
             - name: DART_API_KEY_SECRET_ARN
               value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-dart-api-key-na1QKM
+          resources:
+            # 미지정 시 Fargate가 최소치(0.25vCPU/0.5GB)를 배정해 /financials 호출(DART
+            # 상장사 코드 전체 로딩) 중 OOMKilled로 크래시루프 - 502의 원인이었음.
+            requests: { cpu: "500m", memory: "1Gi" }
+            limits: { cpu: "500m", memory: "2Gi" }
           readinessProbe:
             httpGet: { path: /health, port: 8000 }
             initialDelaySeconds: 5

@@ -81,8 +81,14 @@ class DartClient:
     def _get(self, path: str, **params) -> requests.Response:
         query = {"crtfc_key": self.api_key}
         query.update({k: v for k, v in params.items() if v is not None})
-        resp = self._session.get(f"{BASE_URL}/{path}", params=query, timeout=self.timeout)
-        resp.raise_for_status()
+        try:
+            resp = self._session.get(f"{BASE_URL}/{path}", params=query, timeout=self.timeout)
+            resp.raise_for_status()
+        except requests.exceptions.RequestException:
+            # requests 예외의 str()/response.url에는 요청 쿼리(crtfc_key=API 키)가 그대로
+            # 들어있어, 그대로 올리면 logger.exception()이 로그에 키를 찍어버린다. "from
+            # None"으로 원본 예외 체이닝까지 끊어야 traceback에도 안 남는다.
+            raise DartApiError(f"DART API 요청 실패: {path} (URL/키는 로그에 남기지 않음)") from None
         return resp
 
     def fetch_corp_codes(self) -> list[CorpInfo]:

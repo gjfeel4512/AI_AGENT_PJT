@@ -1,7 +1,10 @@
 import os
+import traceback
 from unittest.mock import MagicMock, patch
 
-from pipeline.dart_client import DartClient
+import requests
+
+from pipeline.dart_client import DartApiError, DartClient
 
 
 def test_init_reads_api_key_from_secrets_manager_when_arn_set():
@@ -51,6 +54,28 @@ def test_search_filings_parses_real_response_shape_without_pblntf_ty():
     assert len(filings) == 1
     assert filings[0].rcept_no == "20260310002820"
     assert filings[0].pblntf_ty == "A"
+
+
+def test_get_does_not_leak_api_key_on_request_failure():
+    # requests 예외의 str()/response.url엔 요청 쿼리(crtfc_key=API 키)가 그대로 들어있어,
+    # 그대로 올리면 logger.exception()이 CloudWatch에 키를 찍어버린다.
+    client = DartClient(api_key="super-secret-key")
+    client._session.get = MagicMock(
+        side_effect=requests.exceptions.ConnectionError(
+            "https://opendart.fss.or.kr/api/list.json?crtfc_key=super-secret-key"
+        )
+    )
+    try:
+        client._get("list.json")
+        assert False, "DartApiError가 발생해야 한다"
+    except DartApiError as exc:
+        assert "super-secret-key" not in str(exc)
+        # "raise ... from None"은 __context__ 자체는 못 지우지만 __suppress_context__를
+        # 세워서, logging.exception()이 쓰는 기본 traceback 포맷터가 체이닝된 원본 예외를
+        # 출력하지 않게 한다 - 그게 없으면 위 assert만으론 키 유출을 못 막는다.
+        assert exc.__suppress_context__ is True
+        formatted = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+        assert "super-secret-key" not in formatted
 
 
 if __name__ == "__main__":
