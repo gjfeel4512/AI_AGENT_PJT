@@ -7,6 +7,7 @@ name: CD
       - "agent/**"
       - "pipeline/**"
       - "requirements-agent.txt"
+  workflow_dispatch: # Actions 탭에서 수동 트리거 - path 필터에 안 걸리는 워크플로우 자체 수정 테스트용
 
 permissions:
   id-token: write # GitHub OIDC로 AWS 역할을 맡기 위해 필요
