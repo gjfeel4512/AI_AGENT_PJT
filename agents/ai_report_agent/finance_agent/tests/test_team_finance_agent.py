@@ -64,6 +64,16 @@ def test_fetch_net_income_wraps_connection_failure(monkeypatch):
         fetch_net_income("http://team-agent.internal", "삼성전자", "005930", request)
 
 
+def test_fetch_net_income_wraps_malformed_200_response(monkeypatch):
+    # 연결은 성공했지만(200) 응답 스키마가 어긋난 경우도 ProviderError로 묶여야
+    # live_provider.py의 except ProviderError가 잡아서 리포트 생성이 안 깨진다.
+    malformed = {"years": {"2024": {"net_income": "존재하지않음"}}}
+    monkeypatch.setattr("app.team_finance_agent.urlopen", lambda req, timeout=None: FakeResponse(malformed))
+    request = ServiceRequest(company="005930", as_of="2025-01-01")
+    with pytest.raises(ProviderError):
+        fetch_net_income("http://team-agent.internal", "삼성전자", "005930", request)
+
+
 def test_live_provider_appends_net_income_when_team_agent_configured(monkeypatch):
     monkeypatch.setenv("FINANCE_DART_API_KEY", "fixture")
     monkeypatch.setenv("FINANCE_TEAM_AGENT_URL", "http://team-agent.internal")
