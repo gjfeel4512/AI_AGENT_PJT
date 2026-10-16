@@ -73,3 +73,10 @@ def test_financials_returns_404_for_unknown_company():
 
     assert resp.status_code == 404
     assert resp.json()["detail"] == "회사를 찾지 못했습니다."
+
+
+def test_financials_rejects_years_outside_bounds():
+    # 상한 없으면 큰 값 하나로 DART에 대량 호출이 나가 서버·DART API 키를 묶어버린다.
+    client = TestClient(app)
+    assert client.post("/financials", json={"company": "삼성전자", "years": 0}).status_code == 422
+    assert client.post("/financials", json={"company": "삼성전자", "years": 999999}).status_code == 422
