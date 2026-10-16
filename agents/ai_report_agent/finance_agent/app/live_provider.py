@@ -14,6 +14,7 @@ class LiveProvider:
         import os
         if os.environ.get('FINANCE_NAVER_CLIENT_ID') and os.environ.get('FINANCE_NAVER_CLIENT_SECRET'):
             self.news = NaverNews(required('FINANCE_NAVER_CLIENT_ID'), required('FINANCE_NAVER_CLIENT_SECRET'), self.transport)
+        self.team_finance_url = os.environ.get('FINANCE_TEAM_AGENT_URL')
         self.company = None
         self.analysis = False
         self.business_queries = []
@@ -73,7 +74,19 @@ class LiveProvider:
                 self.dart.warnings.append('DART 공시 조회 실패: 확보한 공식 기업 발표만 제공')
             return documents
         if kind == 'financial':
-            return self.dart.financials(self.company, request, target)
+            documents = self.dart.financials(self.company, request, target)
+            if self.team_finance_url:
+                year = self.dart.financial_year.get((self.company['code'], request.as_of))
+                if year is not None:
+                    from .http_client import ProviderError
+                    from .team_finance_agent import fetch_net_income
+                    target_year = year - (target == 'previous_year')
+                    try:
+                        documents += fetch_net_income(self.team_finance_url, self.company['name'],
+                                                      self.company['code'], request, only_year=target_year)
+                    except ProviderError:
+                        self.dart.warnings.append('팀 재무 Agent 당기순이익 조회 실패: 매출액/영업이익만 제공')
+            return documents
         raise ValueError('알 수 없는 자료 종류')
 
     def search_news(self, request, code, query):
