@@ -1,0 +1,62 @@
+[
+  {
+    "company_code": "000660",
+    "positives": 2,
+    "risks": 2,
+    "analysis_status": {
+      "positives": "supported",
+      "risks": "supported"
+    },
+    "llm_calls": 1,
+    "tokens": {
+      "input_tokens": 9333,
+      "output_tokens": 1327,
+      "total_tokens": 10660
+    },
+    "claim_count": 8,
+    "source_link_coverage": 1.0,
+    "python_financials_consistent": true,
+    "numbers_not_found_in_cited_evidence": [],
+    "limitation": "숫자/연결 검사는 문맥·인과관계·사실성의 완전한 검증이 아님; 사람의 검토 필요"
+  },
+  {
+    "company_code": "005380",
+    "positives": 2,
+    "risks": 2,
+    "analysis_status": {
+      "positives": "supported",
+      "risks": "supported"
+    },
+    "llm_calls": 1,
+    "tokens": {
+      "input_tokens": 8574,
+      "output_tokens": 1489,
+      "total_tokens": 10063
+    },
+    "claim_count": 8,
+    "source_link_coverage": 1.0,
+    "python_financials_consistent": true,
+    "numbers_not_found_in_cited_evidence": [],
+    "limitation": "숫자/연결 검사는 문맥·인과관계·사실성의 완전한 검증이 아님; 사람의 검토 필요"
+  },
+  {
+    "company_code": "005930",
+    "positives": 1,
+    "risks": 1,
+    "analysis_status": {
+      "positives": "supported",
+      "risks": "supported"
+    },
+    "llm_calls": 1,
+    "tokens": {
+      "input_tokens": 10460,
+      "output_tokens": 1377,
+      "total_tokens": 11837
+    },
+    "claim_count": 5,
+    "source_link_coverage": 1.0,
+    "python_financials_consistent": true,
+    "numbers_not_found_in_cited_evidence": [],
+    "limitation": "숫자/연결 검사는 문맥·인과관계·사실성의 완전한 검증이 아님; 사람의 검토 필요"
+  }
+]

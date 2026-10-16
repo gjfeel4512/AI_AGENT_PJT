@@ -1,0 +1,10 @@
+{
+  "status": "failed",
+  "company": "005380",
+  "as_of": "2025-07-31",
+  "mode": "public",
+  "error_class": "RuntimeError",
+  "paid_llm_attempts": 1,
+  "tokens": null,
+  "note": "실제 Bedrock 작성 호출 오류로 종료. 원본 오류는 인증값 노출 방지를 위해 출력하지 않아 상세 원인은 미확인. 자동 재시도 없음. 자료 조회 및 pgvector/template 보고서는 step2_public에 저장됨."
+}

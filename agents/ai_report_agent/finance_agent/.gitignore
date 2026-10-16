@@ -1,0 +1,8 @@
+.venv/
+.deps/
+__pycache__/
+.pytest_cache/
+.env
+outputs/
+data/cache/
+data/captured/

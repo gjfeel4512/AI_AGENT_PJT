@@ -1,0 +1,22 @@
+[
+  {
+    "company_code": "000660",
+    "file": "000660_2025-07-31.json",
+    "removed_claims": 0,
+    "claim_count": 8,
+    "source_link_coverage": 1.0,
+    "python_financials_consistent": true,
+    "numbers_not_found_in_cited_evidence": [],
+    "limitation": "숫자/연결 검사는 문맥·인과관계·사실성의 완전한 검증이 아님; 사람의 검토 필요"
+  },
+  {
+    "company_code": "005930",
+    "file": "005930_2025-07-31.json",
+    "removed_claims": 0,
+    "claim_count": 4,
+    "source_link_coverage": 1.0,
+    "python_financials_consistent": true,
+    "numbers_not_found_in_cited_evidence": [],
+    "limitation": "숫자/연결 검사는 문맥·인과관계·사실성의 완전한 검증이 아님; 사람의 검토 필요"
+  }
+]

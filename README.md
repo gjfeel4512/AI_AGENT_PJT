@@ -78,3 +78,6 @@ AI_AGENT_PJT/
 3. Fargate 파드 로그를 CloudWatch로 영구 보존 (지금은 Job 지우면 로그도 같이 사라짐)
 4. EKS 퍼블릭 엔드포인트 접근 IP를 팀 실제 공인 IP로 제한 (`terraform/envs/dev/variables.tf`의 `eks_public_access_cidrs`, 코드는 준비됐고 기본값만 아직 전체 개방)
 
+## 개인 기업 분석 에이전트
+
+뉴스·공시 기반 기업 분석 에이전트는 [agents/ai_report_agent](agents/ai_report_agent/README.md)에 있습니다. 설치, 실행, 환경 설정, API 입력·출력은 해당 README를 참고하세요. 팀 공통 파이프라인과 별도로 실행합니다.

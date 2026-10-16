@@ -1,0 +1,15 @@
+{
+  "scope": "합성 자료에서 사람이 지정한 요청별 검색/판단 보류 정답. 일반 의미 검색이나 사실성 평가 아님.",
+  "cases": [
+    {"id":"contract","prompt":"데모전자 계약 관련 뉴스를 정리해줘.","topics":["계약"],"nonfinancial_ids":["D1","N1","N3"],"unanswered":[],"status":"covered"},
+    {"id":"contract-alias","prompt":"데모전자 수주 뉴스를 정리해줘.","topics":["계약"],"nonfinancial_ids":["D1","N1","N3"],"unanswered":[],"status":"covered"},
+    {"id":"cost","prompt":"데모전자 원가 위험을 정리해줘.","topics":["원가"],"nonfinancial_ids":["N2"],"unanswered":[],"status":"covered"},
+    {"id":"cost-alias","prompt":"데모전자 원재료 비용 뉴스를 정리해줘.","topics":["원가"],"nonfinancial_ids":["N2"],"unanswered":[],"status":"covered"},
+    {"id":"missing-lawsuit","prompt":"데모전자 소송 뉴스를 정리해줘.","topics":["소송"],"nonfinancial_ids":[],"unanswered":["소송"],"status":"abstained"},
+    {"id":"missing-dividend","prompt":"데모전자 배당 뉴스를 정리해줘.","topics":["배당"],"nonfinancial_ids":[],"unanswered":["배당"],"status":"abstained"},
+    {"id":"partial","prompt":"데모전자 계약과 소송 뉴스를 정리해줘.","topics":["계약","소송"],"nonfinancial_ids":["D1","N1","N3"],"unanswered":["소송"],"status":"partial"},
+    {"id":"two-topics","prompt":"데모전자 계약과 원가 뉴스를 정리해줘.","topics":["계약","원가"],"nonfinancial_ids":["D1","N1","N2","N3"],"unanswered":[],"status":"covered"},
+    {"id":"financial-only","prompt":"데모전자 실적만 정리해줘.","topics":[],"nonfinancial_ids":[],"unanswered":[],"status":"covered"},
+    {"id":"exclude-contract","prompt":"데모전자 뉴스에서 계약은 제외하고 정리해줘.","topics":[],"nonfinancial_ids":["N2"],"unanswered":[],"status":"covered"}
+  ]
+}

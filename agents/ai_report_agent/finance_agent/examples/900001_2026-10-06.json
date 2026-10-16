@@ -1,0 +1,266 @@
+{
+  "label": "데모·합성 데이터",
+  "company_name": "데모전자",
+  "company_code": "900001",
+  "as_of": "2026-10-06",
+  "data_scope": "뉴스 최근 7일, 주요 공시 최근 90일(기준일 포함); 실적은 기준일까지 공개된 최신 기간 및 전년 동기",
+  "summary": [
+    {
+      "text": "2026년 2분기 분기 연결 영업이익 90억원; 전년 동기 증감률 산출 불가",
+      "kind": "fact",
+      "source_ids": [
+        "F2026P",
+        "F2025P"
+      ]
+    },
+    {
+      "text": "2026년 2분기 분기 연결 매출액 1200억원; 전년 동기 증감률 20.00%",
+      "kind": "fact",
+      "source_ids": [
+        "F2026R",
+        "F2025R"
+      ]
+    }
+  ],
+  "financials": [
+    {
+      "metric": "영업이익",
+      "current": "90",
+      "previous": "0",
+      "yoy_percent": null,
+      "unit": "억원",
+      "basis": "연결",
+      "period": "분기",
+      "year": 2026,
+      "quarter": 2,
+      "source_ids": [
+        "F2026P",
+        "F2025P"
+      ],
+      "note": "전년 값 0: 증감률 계산 불가"
+    },
+    {
+      "metric": "매출액",
+      "current": "1200",
+      "previous": "1000",
+      "yoy_percent": "20.00",
+      "unit": "억원",
+      "basis": "연결",
+      "period": "분기",
+      "year": 2026,
+      "quarter": 2,
+      "source_ids": [
+        "F2026R",
+        "F2025R"
+      ],
+      "note": "Python 계산: (당기-전년)/abs(전년)*100"
+    }
+  ],
+  "issues": [
+    {
+      "text": "신규 공급계약 합성 공시 (본문 확보; 합성 공개자료에 해당 항목이 존재함)",
+      "kind": "fact",
+      "source_ids": [
+        "D1",
+        "N1"
+      ]
+    },
+    {
+      "text": "데모전자 원재료 비용 상승 보도 (검색 요약만 확보; 합성 공개자료에 해당 항목이 존재함)",
+      "kind": "fact",
+      "source_ids": [
+        "N2"
+      ]
+    }
+  ],
+  "positives": [
+    {
+      "text": "신규 계약은 향후 사업 확대 요인으로 해석할 수 있으나 실적 반영은 확인이 필요하다.",
+      "kind": "interpretation",
+      "source_ids": [
+        "D1",
+        "N1"
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "text": "원재료 비용 이슈는 수익성 위험 요인으로 해석할 수 있다. 기사 본문은 확보하지 않았다.",
+      "kind": "interpretation",
+      "source_ids": [
+        "N2"
+      ]
+    }
+  ],
+  "watch_items": [
+    "다음 실적 공개 시 계약의 매출 반영과 원가 변화를 확인한다.",
+    "요약만 있는 기사는 원문과 공식 공시를 추가 확인한다."
+  ],
+  "uncertainties": [
+    "전년 값 0: 증감률 계산 불가",
+    "데모·합성 데이터: 실제 기업 분석에 사용할 수 없음",
+    "구조 및 source_id 검사는 사실성의 완전한 검증이 아님",
+    "일부 기사는 제목·검색 요약만 확보했으며 본문을 읽지 않음"
+  ],
+  "sources": [
+    {
+      "source_id": "D1",
+      "company_code": "900001",
+      "kind": "disclosure",
+      "title": "신규 공급계약 합성 공시",
+      "url": "https://example.invalid/demo/D1",
+      "published_at": "2026-09-30T10:00:00+09:00",
+      "event_date": "2026-10-01",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "coverage": "body",
+      "content": "계약 체결을 공개했다. 향후 실적 반영 규모는 미확정.",
+      "event_id": "new_contract",
+      "financial": null
+    },
+    {
+      "source_id": "F2025P",
+      "company_code": "900001",
+      "kind": "financial",
+      "title": "2025년 2분기 영업이익 합성 실적",
+      "url": "https://example.invalid/demo/F2025P",
+      "published_at": "2025-08-14T09:00:00+09:00",
+      "event_date": "2025-06-30",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "coverage": "body",
+      "content": "2025년 2분기 연결 분기 영업이익 0억원",
+      "event_id": "2025-P",
+      "financial": {
+        "metric": "영업이익",
+        "value": "0",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2025,
+        "quarter": 2,
+        "period": "분기"
+      }
+    },
+    {
+      "source_id": "F2025R",
+      "company_code": "900001",
+      "kind": "financial",
+      "title": "2025년 2분기 매출액 합성 실적",
+      "url": "https://example.invalid/demo/F2025R",
+      "published_at": "2025-08-14T09:00:00+09:00",
+      "event_date": "2025-06-30",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "coverage": "body",
+      "content": "2025년 2분기 연결 분기 매출액 1000억원",
+      "event_id": "2025-R",
+      "financial": {
+        "metric": "매출액",
+        "value": "1000",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2025,
+        "quarter": 2,
+        "period": "분기"
+      }
+    },
+    {
+      "source_id": "F2026P",
+      "company_code": "900001",
+      "kind": "financial",
+      "title": "2026년 2분기 영업이익 합성 실적",
+      "url": "https://example.invalid/demo/F2026P",
+      "published_at": "2026-08-14T09:00:00+09:00",
+      "event_date": "2026-06-30",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "coverage": "body",
+      "content": "2026년 2분기 연결 분기 영업이익 90억원",
+      "event_id": "2026-P",
+      "financial": {
+        "metric": "영업이익",
+        "value": "90",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2026,
+        "quarter": 2,
+        "period": "분기"
+      }
+    },
+    {
+      "source_id": "F2026R",
+      "company_code": "900001",
+      "kind": "financial",
+      "title": "2026년 2분기 매출액 합성 실적",
+      "url": "https://example.invalid/demo/F2026R",
+      "published_at": "2026-08-14T09:00:00+09:00",
+      "event_date": "2026-06-30",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "coverage": "body",
+      "content": "2026년 2분기 연결 분기 매출액 1200억원",
+      "event_id": "2026-R",
+      "financial": {
+        "metric": "매출액",
+        "value": "1200",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2026,
+        "quarter": 2,
+        "period": "분기"
+      }
+    },
+    {
+      "source_id": "N1",
+      "company_code": "900001",
+      "kind": "news",
+      "title": "데모전자 신규 공급 계약 소식",
+      "url": "https://example.invalid/demo/N1",
+      "published_at": "2026-10-02T09:00:00+09:00",
+      "event_date": "2026-10-01",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "coverage": "body",
+      "content": "신규 계약 체결 소식. 매출 인식 시점은 미확정.",
+      "event_id": "new_contract",
+      "financial": null
+    },
+    {
+      "source_id": "N2",
+      "company_code": "900001",
+      "kind": "news",
+      "title": "데모전자 원재료 비용 상승 보도",
+      "url": "https://example.invalid/demo/N2",
+      "published_at": "2026-10-02T09:00:00+09:00",
+      "event_date": "2026-10-01",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "coverage": "summary",
+      "content": "검색 요약: 원재료 비용 상승 가능성. 본문 미확보.",
+      "event_id": "cost_risk",
+      "financial": null
+    }
+  ],
+  "execution": {
+    "mode": "mock",
+    "tools": [
+      "identify",
+      "news",
+      "disclosure",
+      "financial",
+      "search",
+      "financial",
+      "search"
+    ],
+    "tool_calls": 7,
+    "llm_calls": 1,
+    "paid_llm_calls": 0,
+    "tokens": null,
+    "collected_documents": 10,
+    "evidence_characters": 2753,
+    "cache_hits": 0,
+    "elapsed_seconds": 0.016,
+    "trace": [
+      "collect",
+      "check:[('financial', 'previous_year')]",
+      "additional:[('financial', 'previous_year')]",
+      "check:[]",
+      "write",
+      "validate",
+      "save"
+    ]
+  }
+}

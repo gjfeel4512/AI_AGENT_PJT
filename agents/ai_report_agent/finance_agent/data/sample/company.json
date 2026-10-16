@@ -1,0 +1,206 @@
+{
+  "companies": [
+    {
+      "name": "데모전자",
+      "code": "900001"
+    },
+    {
+      "name": "빈자료기업",
+      "code": "900002"
+    }
+  ],
+  "documents": [
+    {
+      "company_code": "900001",
+      "published_at": "2026-10-02T09:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2026-10-01",
+      "coverage": "body",
+      "source_id": "N1",
+      "kind": "news",
+      "title": "데모전자 신규 공급 계약 소식",
+      "content": "신규 계약 체결 소식. 매출 인식 시점은 미확정.",
+      "event_id": "new_contract",
+      "url": "https://example.invalid/demo/N1"
+    },
+    {
+      "company_code": "900001",
+      "published_at": "2026-10-02T09:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2026-10-01",
+      "coverage": "summary",
+      "source_id": "N2",
+      "kind": "news",
+      "title": "데모전자 원재료 비용 상승 보도",
+      "content": "검색 요약: 원재료 비용 상승 가능성. 본문 미확보.",
+      "event_id": "cost_risk",
+      "url": "https://example.invalid/demo/N2"
+    },
+    {
+      "company_code": "900001",
+      "published_at": "2026-10-02T09:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2026-10-01",
+      "coverage": "body",
+      "source_id": "N3",
+      "kind": "news",
+      "title": "같은 계약의 반복 보도",
+      "content": "동일 사건을 다시 보도한다.",
+      "event_id": "new_contract",
+      "url": "https://example.invalid/demo/N3"
+    },
+    {
+      "company_code": "900001",
+      "published_at": "2026-10-02T09:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2026-10-01",
+      "coverage": "body",
+      "source_id": "N4",
+      "kind": "news",
+      "title": "중복 URL",
+      "content": "중복 URL로 수집된 기사.",
+      "event_id": "other",
+      "url": "https://example.invalid/demo/N1"
+    },
+    {
+      "company_code": "900001",
+      "published_at": "2026-10-02T09:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2026-10-01",
+      "coverage": "summary",
+      "source_id": "N5",
+      "kind": "news",
+      "title": "내용 중복",
+      "content": "검색 요약: 원재료 비용 상승 가능성. 본문 미확보.",
+      "event_id": "other2",
+      "url": "https://example.invalid/demo/N5"
+    },
+    {
+      "company_code": "900001",
+      "published_at": "2026-10-07T00:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2026-10-01",
+      "coverage": "body",
+      "source_id": "FUTURE",
+      "kind": "news",
+      "title": "기준일 이후 실적 급증",
+      "content": "미래 정보는 절대 사용하지 않는다.",
+      "event_id": "future",
+      "url": "https://example.invalid/demo/FUTURE"
+    },
+    {
+      "company_code": "900001",
+      "published_at": "2026-09-20T09:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2026-10-01",
+      "coverage": "body",
+      "source_id": "OLD",
+      "kind": "news",
+      "title": "기간 밖 소식",
+      "content": "뉴스 기간 밖 자료",
+      "event_id": "old",
+      "url": "https://example.invalid/demo/OLD"
+    },
+    {
+      "company_code": "900001",
+      "published_at": "2026-09-30T10:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2026-10-01",
+      "coverage": "body",
+      "source_id": "D1",
+      "kind": "disclosure",
+      "title": "신규 공급계약 합성 공시",
+      "content": "계약 체결을 공개했다. 향후 실적 반영 규모는 미확정.",
+      "event_id": "new_contract",
+      "url": "https://example.invalid/demo/D1"
+    },
+    {
+      "company_code": "900001",
+      "published_at": "2026-08-14T09:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2026-06-30",
+      "coverage": "body",
+      "source_id": "F2026R",
+      "kind": "financial",
+      "title": "2026년 2분기 매출액 합성 실적",
+      "content": "2026년 2분기 연결 분기 매출액 1200억원",
+      "event_id": "2026-R",
+      "url": "https://example.invalid/demo/F2026R",
+      "financial": {
+        "metric": "매출액",
+        "value": 1200,
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2026,
+        "quarter": 2,
+        "period": "분기"
+      }
+    },
+    {
+      "company_code": "900001",
+      "published_at": "2026-08-14T09:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2026-06-30",
+      "coverage": "body",
+      "source_id": "F2026P",
+      "kind": "financial",
+      "title": "2026년 2분기 영업이익 합성 실적",
+      "content": "2026년 2분기 연결 분기 영업이익 90억원",
+      "event_id": "2026-P",
+      "url": "https://example.invalid/demo/F2026P",
+      "financial": {
+        "metric": "영업이익",
+        "value": 90,
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2026,
+        "quarter": 2,
+        "period": "분기"
+      }
+    },
+    {
+      "company_code": "900001",
+      "published_at": "2025-08-14T09:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2025-06-30",
+      "coverage": "body",
+      "source_id": "F2025R",
+      "kind": "financial",
+      "title": "2025년 2분기 매출액 합성 실적",
+      "content": "2025년 2분기 연결 분기 매출액 1000억원",
+      "event_id": "2025-R",
+      "url": "https://example.invalid/demo/F2025R",
+      "financial": {
+        "metric": "매출액",
+        "value": 1000,
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2025,
+        "quarter": 2,
+        "period": "분기"
+      }
+    },
+    {
+      "company_code": "900001",
+      "published_at": "2025-08-14T09:00:00+09:00",
+      "collected_at": "2026-10-06T12:00:00+09:00",
+      "event_date": "2025-06-30",
+      "coverage": "body",
+      "source_id": "F2025P",
+      "kind": "financial",
+      "title": "2025년 2분기 영업이익 합성 실적",
+      "content": "2025년 2분기 연결 분기 영업이익 0억원",
+      "event_id": "2025-P",
+      "url": "https://example.invalid/demo/F2025P",
+      "financial": {
+        "metric": "영업이익",
+        "value": 0,
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2025,
+        "quarter": 2,
+        "period": "분기"
+      }
+    }
+  ]
+}
