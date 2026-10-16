@@ -19,7 +19,14 @@ jobs:
   build-and-push:
     needs: test
     runs-on: ubuntu-latest
+    # 워크플로우 레벨 permissions가 OIDC(id-token)에 제대로 안 먹는 경우가 있어서
+    # (특히 다른 job이 reusable workflow를 호출할 때) job에도 명시적으로 중복 선언 -
+    # AWS 공식 OIDC 가이드도 이 패턴을 씀.
+    permissions:
+      id-token: write
+      contents: read
     steps:
+      - run: echo "repo=${{ github.repository }} ref=${{ github.ref }} event=${{ github.event_name }}" # OIDC sub 클레임을 결정하는 값들 - 실패하면 이거부터 확인
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4
         with:
