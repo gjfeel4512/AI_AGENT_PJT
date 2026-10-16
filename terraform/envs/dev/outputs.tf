@@ -47,3 +47,8 @@ output "agent_service_role_arn" {
 output "dart_api_key_secret_arn" {
   value = module.agent_service.dart_api_key_secret_arn
 }
+
+output "github_actions_role_arn" {
+  description = "GitHub Actions 워크플로우(.github/workflows/cd.yml)의 role-to-assume에 넣을 값"
+  value       = module.cicd.github_actions_role_arn
+}

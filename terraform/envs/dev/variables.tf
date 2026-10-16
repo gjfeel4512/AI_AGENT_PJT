@@ -16,6 +16,12 @@ variable "environment" {
   default     = "dev"
 }
 
+variable "github_repo" {
+  description = "CI/CD(GitHub Actions OIDC)가 ECR push 역할을 맡을 수 있는 owner/repo. main 브랜치 push에서만 허용됨(modules/cicd 참고)."
+  type        = string
+  default     = "gjfeel4512/AI_AGENT_PJT"
+}
+
 variable "eks_public_access_cidrs" {
   description = <<-EOT
     EKS API 서버 퍼블릭 엔드포인트 접근 허용 CIDR. 기본값은 0.0.0.0/0(전체 인터넷) -

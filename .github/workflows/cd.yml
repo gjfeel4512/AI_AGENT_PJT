@@ -1,0 +1,38 @@
+name: CD
+
+"on":
+  push:
+    branches: [main]
+    paths:
+      - "agent/**"
+      - "pipeline/**"
+      - "requirements-agent.txt"
+
+permissions:
+  id-token: write # GitHub OIDC로 AWS 역할을 맡기 위해 필요
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build-and-push:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          # terraform output github_actions_role_arn (terraform/envs/dev) 로 확인한 값.
+          # ECR push 권한만 있음(최소권한) - EKS/RDS 등 다른 건 전혀 못 건드림.
+          role-to-assume: arn:aws:iam::827913617635:role/financeagent-dev-github-actions-ecr-push
+          aws-region: us-west-1
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr-login
+      - run: |
+          docker build -f agent/Dockerfile \
+            -t ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-agent:latest \
+            -t ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-agent:${{ github.sha }} \
+            .
+          docker push ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-agent:latest
+          docker push ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-agent:${{ github.sha }}

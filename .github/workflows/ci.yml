@@ -3,6 +3,7 @@ name: CI
 "on":
   push:
   pull_request:
+  workflow_call: # cd.yml이 빌드/푸시 전에 이 워크플로우를 그대로 재사용함
 
 jobs:
   test:

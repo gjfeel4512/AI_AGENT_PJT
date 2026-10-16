@@ -59,5 +59,15 @@ module "agent_service" {
   ]
 }
 
+module "cicd" {
+  source = "../../modules/cicd"
+
+  project_name = var.project_name
+  environment  = var.environment
+
+  github_repo        = var.github_repo
+  ecr_repository_arn = module.agent_service.ecr_repository_arn
+}
+
 # Kafka(MSK)/Airflow는 당분간 로컬 docker-compose에 남겨두기로 결정 (2026-10-13).
 # 추후 MWAA/MSK로 옮길 때 이 파일에 모듈을 추가.
