@@ -149,8 +149,7 @@ EKS를 세션 종료 시 `terraform destroy -target="module.eks"`로 내리는 �
 4. `kubectl delete pod -n kube-system -l k8s-app=kube-dns` (CoreDNS 재시작 필요 — Fargate 프로필이 클러스터 생성과 거의 동시에 만들어져서, 최초 CoreDNS 파드가 그 프로필을 못 타고 Pending으로 멈추는 게 매번 재현됨. 재시작하면 정상 스케줄됨)
 
 **미착수 (다음에 할 것)**
-- EKS 퍼블릭 엔드포인트 접근 IP를 팀 실제 공인 IP로 제한 (`eks_public_access_cidrs` 변수는 준비됐고 기본값만 아직 전체 개방)
-- 재무 Agent를 어떻게 노출할지 결정 — 지금은 1회성 k8s Job(CLI, 질문을 `args`로 박아넣고 한 번 실행하고 끝)으로만 테스트돼서, 다른 Agent(공시/시세)나 외부에서 호출할 방법이 아직 없음. HTTP API로 둘지, 큐(Kafka 등) 컨슈머로 둘지는 다른 Agent들과의 연동 방식이 정해져야 결정 가능
+- ~~재무 Agent를 어떻게 노출할지 결정~~ → **HTTP API로 구현 완료(2026-10-16)**. `agent/api.py`(`POST /ask`, `GET /health`) + `k8s/agent-api-deployment.yaml`(Deployment+Service, ClusterIP). 질문-답변은 호출한 쪽이 답을 바로 받아야 하는 동기 호출이라 큐(Kafka)보다 HTTP가 맞다고 판단 - 실제 EKS에 배포해서 같은 클러스터 안 다른 파드에서 서비스 DNS(`agent-api.agent.svc.cluster.local:8000`)로 호출되는 것까지 확인함. 다른 Agent가 다른 클러스터/외부에 있는 걸로 확정되면 ClusterIP를 LoadBalancer/Ingress로 바꿀 것. **주의: Job과 달리 Deployment는 상시 가동이라 계속 비용이 든다** - 안 쓸 때는 `kubectl delete -f k8s/agent-api-deployment.yaml`로 내릴 것
 - 이상치 탐지를 z-score에서 IsolationForest로 교체 — 업종당 피어가 지금 최대 9개뿐이고 지표도 1개 스칼라라 트리 모델을 쓸 이유가 없음. 피어를 수십~수백 개로 늘리고 여러 재무비율을 동시에 벡터로 넣을 때(마진+부채비율+성장률 조합 이상 탐지) 다시 검토
 - (전체 상장사 확장 시) `dart_financial_ratio_batch`의 순차 for문을 병렬 처리로 교체 — Airflow dynamic task mapping(`.expand()`) 또는 Kafka 컨슈머 워커 패턴. 지금은 파일럿 40개사(그마저도 변경 감지로 추려진 소수만)라 순차로 충분하지만, 2,700개사 이상으로 늘면 한 회사가 느려지거나 실패할 때 전체가 막힘
 - (전체 상장사 확장 시) S3/MinIO Bronze 레이어 재도입 — 지금은 DART 응답을 파싱한 결과만 `agent_financial_cache`에 저장해서, 계정 매핑(ACCOUNT_ALIASES) 버그나 새 계정 추가 시 DART를 전부 다시 호출해야 함. 원본 JSON을 `corp_code`/`bsns_year`별로 S3에 쌓아두면 재처리가 DART 재호출 없이 가능. 파일럿 규모(40개사)에서는 재호출 비용이 싸서 당장은 생략
