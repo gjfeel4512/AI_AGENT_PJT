@@ -2,3 +2,5 @@ type,key,value
 nickname,현대차,현대자동차
 prefix,SK,에스케이
 prefix,LG,엘지
+group,삼성,삼성전자|삼성생명|삼성SDI
+group,현대,현대자동차|현대모비스|현대제철

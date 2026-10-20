@@ -60,11 +60,13 @@ def test_load_company_aliases_parses_nickname_and_prefix_rows(tmp_path):
     # 팀원이 코드 수정 없이 CSV 한 줄만 추가해도 반영되는지 - 별칭을 하드코딩에서 뺀 이유.
     path = tmp_path / "company_aliases.csv"
     path.write_text(
-        "type,key,value\nnickname,현대차,현대자동차\nprefix,SK,에스케이\n", encoding="utf-8"
+        "type,key,value\nnickname,현대차,현대자동차\nprefix,SK,에스케이\ngroup,삼성,삼성전자|삼성생명\n",
+        encoding="utf-8",
     )
-    nicknames, prefixes = _load_company_aliases(path)
+    nicknames, prefixes, groups = _load_company_aliases(path)
     assert nicknames == {"현대차": "현대자동차"}
     assert prefixes == (("SK", "에스케이"),)
+    assert groups == {"삼성": ["삼성전자", "삼성생명"]}
 
 
 def test_corp_index_includes_unlisted_companies(tmp_path):

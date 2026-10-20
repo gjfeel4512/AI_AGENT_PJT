@@ -44,29 +44,34 @@ ACCOUNT_ALIASES: dict[str, list[str]] = {
     "current_liabilities": ["유동부채"],
 }
 
-def _load_company_aliases(path: Optional[Path] = None) -> tuple[dict[str, str], tuple[tuple[str, str], ...]]:
-    """company_aliases.csv에서 닉네임/접두사 변형을 읽는다.
+def _load_company_aliases(
+    path: Optional[Path] = None,
+) -> tuple[dict[str, str], tuple[tuple[str, str], ...], dict[str, list[str]]]:
+    """company_aliases.csv에서 닉네임/접두사 변형/그룹명 힌트를 읽는다.
 
-    예전엔 이 두 테이블이 코드에 하드코딩돼 있어서 팀원이 별칭 하나 추가하려면 Python을
+    예전엔 이 테이블들이 코드에 하드코딩돼 있어서 팀원이 별칭 하나 추가하려면 Python을
     고쳐야 했다. CSV로 빼서 코드 수정 없이(PR에서 데이터 한 줄 리뷰만으로) 추가할 수 있게
     했다 - 새 의존성(PyYAML 등) 없이 stdlib csv로 충분한 규모라 YAML은 안 씀."""
     path = path or Path(__file__).with_name("company_aliases.csv")
     nicknames: dict[str, str] = {}
     prefixes: list[tuple[str, str]] = []
+    groups: dict[str, list[str]] = {}
     with path.open(encoding="utf-8") as f:
         for row in csv.DictReader(f):
             if row["type"] == "nickname":
                 nicknames[row["key"]] = row["value"]
             elif row["type"] == "prefix":
                 prefixes.append((row["key"], row["value"]))
-    return nicknames, tuple(prefixes)
+            elif row["type"] == "group":
+                groups[row["key"]] = row["value"].split("|")
+    return nicknames, tuple(prefixes), groups
 
 
 # DART에는 영문 약칭이 한글로 등록된 회사가 많다 (예: SK하이닉스 -> 에스케이하이닉스).
 # 흔히 쓰는 줄임말이 DART 등록명과 달라서, substring 매칭이 엉뚱한 회사(예: 현대차증권)로
-# 새는 경우도 있다(exact-match 단계에서 먼저 걸리도록 등록명을 닉네임으로 추가). 둘 다
+# 새는 경우도 있다(exact-match 단계에서 먼저 걸리도록 등록명을 닉네임으로 추가). 전부
 # company_aliases.csv에서 읽는다.
-_NICKNAME_ALIASES, _PREFIX_ALIASES = _load_company_aliases()
+_NICKNAME_ALIASES, _PREFIX_ALIASES, GROUP_HINTS = _load_company_aliases()
 
 
 class NoDataError(RuntimeError):
@@ -181,7 +186,12 @@ class FinancialClient(DartClient):
         wanted = {_norm(v) for v in _name_variants(q)}
         exact = [c for c in index if _norm(c.corp_name) in wanted]
         if exact:
-            return exact[:limit]
+            # 이름이 완전히 같은 비상장 회사가 따로 등록돼 있는 경우가 있다(예: "카카오"가
+            # 상장사 035720과 비상장 회사 둘 다로 존재, 2026-10-20 확인). 상장사가 하나라도
+            # 있으면 그쪽이 사용자가 말하려던 회사일 가능성이 압도적으로 높아 그쪽만 돌려준다.
+            # 전부 비상장이면(토스처럼 유일한 비상장 대형사) 기존처럼 전체를 돌려준다.
+            listed = [c for c in exact if c.stock_code]
+            return (listed or exact)[:limit]
         return [c for c in index if any(w and w in _norm(c.corp_name) for w in wanted)][:limit]
 
     # --- 재무 주요계정 ---------------------------------------------------
