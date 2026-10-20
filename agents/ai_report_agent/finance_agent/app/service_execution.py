@@ -44,7 +44,7 @@ def execute(request, directory):
         input_path.unlink(missing_ok=True)
     if 'error_code' in result:
         if result['error_code'] == 'limit_exceeded':
-            raise LimitExceeded('worker budget exceeded')
+            raise LimitExceeded('worker budget exceeded', resource=result.get('limit_resource', 'unknown'))
         if result['error_code'] == 'invalid_report':
             raise ValueError('worker validation failed')
         raise ExecutionFailed()

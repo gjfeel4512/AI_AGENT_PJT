@@ -15,6 +15,7 @@ class LiveProvider:
         if os.environ.get('FINANCE_NAVER_CLIENT_ID') and os.environ.get('FINANCE_NAVER_CLIENT_SECRET'):
             self.news = NaverNews(required('FINANCE_NAVER_CLIENT_ID'), required('FINANCE_NAVER_CLIENT_SECRET'), self.transport)
         self.team_finance_url = os.environ.get('FINANCE_TEAM_AGENT_URL')
+        self.team_financial_cache = {}
         self.company = None
         self.analysis = False
         self.business_queries = []
@@ -74,18 +75,11 @@ class LiveProvider:
                 self.dart.warnings.append('DART 공시 조회 실패: 확보한 공식 기업 발표만 제공')
             return documents
         if kind == 'financial':
+            cache_key = (code, request.as_of)
+            if cache_key not in self.team_financial_cache:
+                from .annual_history import collect
+                self.team_financial_cache[cache_key] = collect(self.dart, self.company, request)
             documents = self.dart.financials(self.company, request, target)
-            if self.team_finance_url:
-                year = self.dart.financial_year.get((self.company['code'], request.as_of))
-                if year is not None:
-                    from .http_client import ProviderError
-                    from .team_finance_agent import fetch_net_income
-                    target_year = year - (target == 'previous_year')
-                    try:
-                        documents += fetch_net_income(self.team_finance_url, self.company['name'],
-                                                      self.company['code'], request, only_year=target_year)
-                    except ProviderError:
-                        self.dart.warnings.append('팀 재무 Agent 당기순이익 조회 실패: 매출액/영업이익만 제공')
             return documents
         raise ValueError('알 수 없는 자료 종류')
 
@@ -144,3 +138,6 @@ class LiveProvider:
             record['selected_source_ids']=[sid for sid in record['source_ids'] if sid in chosen]
         self.news.warnings.append(f'공식 본문 사업별 뉴스 검색 {len(self.business_queries)}회; 중복·편중 조정 후 {len(selected)}건 선택')
         return self.news.enrich(selected,request)
+
+    def financial_history_sources(self, code, as_of):
+        return self.team_financial_cache.get((code, as_of), [])

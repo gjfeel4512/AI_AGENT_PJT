@@ -9,7 +9,7 @@ import pytest
 from app.http_client import ProviderError
 from app.live_provider import LiveProvider
 from app.request_planner import ServiceRequest
-from app.team_finance_agent import fetch_net_income
+from app.team_finance_agent import fetch_financials
 
 PAYLOAD = {
     "company": "삼성전자", "stock_code": "005930", "unit": "원",
@@ -34,12 +34,13 @@ class FakeResponse:
         return False
 
 
-def test_fetch_net_income_returns_financial_evidence_for_requested_year(monkeypatch):
+def test_fetch_financials_returns_financial_evidence_for_requested_year(monkeypatch):
     monkeypatch.setattr("app.team_finance_agent.urlopen", lambda req, timeout=None: FakeResponse(PAYLOAD))
     request = ServiceRequest(company="005930", as_of="2025-01-01")
-    documents = fetch_net_income("http://team-agent.internal", "삼성전자", "005930", request, only_year=2024)
+    documents = fetch_financials("http://team-agent.internal", "삼성전자", "005930", request, only_year=2024)
 
-    assert len(documents) == 1
+    assert len(documents) == 3
+    documents = [d for d in documents if d.financial.metric == "당기순이익"]
     evidence = documents[0]
     assert evidence.financial.metric == "당기순이익"
     assert evidence.financial.value == Decimal("34451.351")
@@ -48,61 +49,63 @@ def test_fetch_net_income_returns_financial_evidence_for_requested_year(monkeypa
     assert evidence.provider == "team-finance-agent"
 
 
-def test_fetch_net_income_excludes_future_years(monkeypatch):
+def test_fetch_financials_excludes_future_years(monkeypatch):
     monkeypatch.setattr("app.team_finance_agent.urlopen", lambda req, timeout=None: FakeResponse(PAYLOAD))
     request = ServiceRequest(company="005930", as_of="2023-06-01")
-    documents = fetch_net_income("http://team-agent.internal", "삼성전자", "005930", request)
-    assert [d.financial.year for d in documents] == [2023]
+    documents = fetch_financials("http://team-agent.internal", "삼성전자", "005930", request)
+    assert [d.financial.year for d in documents] == [2023, 2023, 2023]
 
 
-def test_fetch_net_income_wraps_connection_failure(monkeypatch):
+def test_fetch_financials_wraps_connection_failure(monkeypatch):
     def fail(req, timeout=None):
         raise URLError("connection refused")
     monkeypatch.setattr("app.team_finance_agent.urlopen", fail)
     request = ServiceRequest(company="005930", as_of="2025-01-01")
     with pytest.raises(ProviderError):
-        fetch_net_income("http://team-agent.internal", "삼성전자", "005930", request)
+        fetch_financials("http://team-agent.internal", "삼성전자", "005930", request)
 
 
-def test_fetch_net_income_wraps_malformed_200_response(monkeypatch):
+def test_fetch_financials_wraps_malformed_200_response(monkeypatch):
     # 연결은 성공했지만(200) 응답 스키마가 어긋난 경우도 ProviderError로 묶여야
     # live_provider.py의 except ProviderError가 잡아서 리포트 생성이 안 깨진다.
     malformed = {"years": {"2024": {"net_income": "존재하지않음"}}}
     monkeypatch.setattr("app.team_finance_agent.urlopen", lambda req, timeout=None: FakeResponse(malformed))
     request = ServiceRequest(company="005930", as_of="2025-01-01")
     with pytest.raises(ProviderError):
-        fetch_net_income("http://team-agent.internal", "삼성전자", "005930", request)
+        fetch_financials("http://team-agent.internal", "삼성전자", "005930", request)
 
 
-def test_live_provider_appends_net_income_when_team_agent_configured(monkeypatch):
-    monkeypatch.setenv("FINANCE_DART_API_KEY", "fixture")
-    monkeypatch.setenv("FINANCE_TEAM_AGENT_URL", "http://team-agent.internal")
+def test_live_provider_collects_annual_history_without_team_agent(monkeypatch):
+    monkeypatch.setenv('FINANCE_DART_API_KEY', 'fixture')
+    monkeypatch.setenv('FINANCE_TEAM_AGENT_URL', 'http://must-not-call')
     provider = LiveProvider()
-    provider.company = {"name": "삼성전자", "code": "005930"}
-    request = ServiceRequest(company="005930", as_of="2025-01-01")
+    provider.company = {'name':'삼성전자', 'code':'005930', 'corp_code':'00126380'}
+    request = ServiceRequest(company='005930', as_of='2026-10-19')
+    calls = []
+    monkeypatch.setattr('app.annual_history.collect', lambda *args: calls.append(args) or [])
+    monkeypatch.setattr(provider.dart, 'financials', lambda *args: [])
+    monkeypatch.setattr('app.team_finance_agent.urlopen', lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError('write-capable team API used')))
+    assert provider.fetch('financial', request, '005930') == []
+    assert provider.fetch('financial', request, '005930', 'previous_year') == []
+    assert len(calls) == 1
+    assert provider.financial_history_sources('005930', request.as_of) == []
 
-    monkeypatch.setattr(provider.dart, "financials", lambda company, req, target: [])
-    provider.dart.financial_year[("005930", date(2025, 1, 1))] = 2024
-    monkeypatch.setattr("app.team_finance_agent.urlopen", lambda req, timeout=None: FakeResponse(PAYLOAD))
 
-    documents = provider.fetch("financial", request, "005930")
-    assert [d.financial.year for d in documents] == [2024]
+def test_all_metrics_preserve_zero_losses_and_missing_values(monkeypatch):
+    payload = {"years": {"2024": {"revenue": 0, "operating_income": -100000000, "net_income": None}}}
+    monkeypatch.setattr("app.team_finance_agent.urlopen", lambda req, timeout=None: FakeResponse(payload))
+    docs = fetch_financials("http://team-agent.internal", "삼성전자", "005930",
+                            ServiceRequest(company="005930", as_of="2025-10-01"))
+    assert [(d.financial.metric, d.financial.value) for d in docs] == [
+        ("매출액", Decimal(0)), ("영업이익", Decimal(-1))]
 
 
-def test_live_provider_keeps_dart_results_when_team_agent_fails(monkeypatch):
-    monkeypatch.setenv("FINANCE_DART_API_KEY", "fixture")
-    monkeypatch.setenv("FINANCE_TEAM_AGENT_URL", "http://team-agent.internal")
+def test_provider_preserves_quarterly_dart_evidence(monkeypatch):
+    monkeypatch.setenv('FINANCE_DART_API_KEY', 'fixture')
     provider = LiveProvider()
-    provider.company = {"name": "삼성전자", "code": "005930"}
-    request = ServiceRequest(company="005930", as_of="2025-01-01")
-
-    monkeypatch.setattr(provider.dart, "financials", lambda company, req, target: ["dart-doc"])
-    provider.dart.financial_year[("005930", date(2025, 1, 1))] = 2024
-
-    def fail(req, timeout=None):
-        raise URLError("connection refused")
-    monkeypatch.setattr("app.team_finance_agent.urlopen", fail)
-
-    documents = provider.fetch("financial", request, "005930")
-    assert documents == ["dart-doc"]
-    assert any("팀 재무 Agent" in warning for warning in provider.warnings)
+    provider.company = {'name':'삼성전자', 'code':'005930', 'corp_code':'00126380'}
+    request = ServiceRequest(company='005930', as_of='2026-10-19')
+    marker = object()
+    monkeypatch.setattr('app.annual_history.collect', lambda *args: [])
+    monkeypatch.setattr(provider.dart, 'financials', lambda *args: [marker])
+    assert provider.fetch('financial', request, '005930') == [marker]

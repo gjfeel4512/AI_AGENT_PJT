@@ -8,7 +8,8 @@ from app.harness import LimitExceeded
 PAYLOAD = {'company': '데모전자', 'as_of': '2026-10-06'}
 
 
-def test_health_and_isolated_runs(tmp_path):
+def test_health_and_isolated_runs(tmp_path, monkeypatch):
+    monkeypatch.delenv('FINANCE_ENABLE_PAID_SERVICE', raising=False)
     client = TestClient(create_app(tmp_path))
     assert client.get('/health').json()['paid_execution_enabled'] is False
     first = client.post('/reports', json=PAYLOAD)

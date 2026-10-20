@@ -106,3 +106,64 @@ def test_partial_review_keeps_supported_sections_and_omits_only_unapproved(tmp_p
     assert '사업 전망 분석은 제공을 보류했습니다' not in json.dumps(delivery,ensure_ascii=False)
     assert '긍정 요인' in customer_markdown(delivery)
     assert '위험 요인' in customer_markdown(delivery)
+
+
+def test_annual_history_keeps_gaps_units_losses_and_sources(tmp_path):
+    from app.publication import financial_history
+    from decimal import Decimal
+    report = sample(tmp_path)
+    base = next(s for s in report.sources if s.financial)
+    sources = []
+    for year, value, unit, basis in [(2020, '10', '억원', '연결'), (2024, '-100000000', '원', '연결'),
+                                     (2023, '0', '백만원', '연결'), (2024, '2', '억원', '별도')]:
+        f = base.financial.model_copy(update=dict(metric='영업이익',year=year,quarter=4,period='누적',
+                                                  value=Decimal(value),unit=unit,basis=basis))
+        sources.append(base.model_copy(update=dict(source_id=f'{basis}-{year}',financial=f)))
+    # 분기 금액을 연간 그래프에 섞지 않는다.
+    sources.append(base.model_copy(update=dict(source_id='quarter',financial=base.financial.model_copy(update=dict(year=2025,quarter=3)))))
+    report = report.model_copy(update=dict(sources=sources))
+    rows = financial_history(report)
+    connected = [r for r in rows if r['basis']=='연결']
+    assert [r['year'] for r in connected] == list(range(report.as_of.year-5, report.as_of.year))
+    assert connected[1]['values'] == []
+    assert next(r for r in connected if r['year']==2024)['values'][0]['value'] == '-1.00000000'
+    assert Decimal(next(r for r in connected if r['year']==2023)['values'][0]['value']) == 0
+    assert next(r for r in connected if r['year']==2024)['values'][0]['source_ids'] == ['연결-2024']
+    assert all(r['values'] == [] for r in rows if r['year'] == 2025)
+
+
+def test_history_sources_are_in_customer_projection(tmp_path):
+    delivery = customer_report(sample(tmp_path))
+    report = delivery['report']
+    ids = {s['source_id'] for s in report['sources']}
+    assert all(set(v['source_ids']) <= ids for r in report['financial_history'] for v in r['values'])
+
+
+def test_history_is_preserved_outside_narrative_document_budget(tmp_path):
+    from app.providers import SampleProvider
+    from decimal import Decimal
+    seed = sample(tmp_path/'seed')
+    base = next(s for s in seed.sources if s.financial)
+    history = []
+    for year in range(2021, 2026):
+        for metric in ('매출액', '영업이익', '당기순이익'):
+            history.append(base.model_copy(update=dict(source_id=f'HISTORY-{year}-{metric}',
+                financial=base.financial.model_copy(update=dict(metric=metric,year=year,quarter=4,
+                    period='누적',value=Decimal(0))))))
+    class Provider(SampleProvider):
+        def financial_history_sources(self, code, as_of):
+            return history
+    report = run(Request(company='900001',as_of='2026-10-16'),tmp_path/'history',provider=Provider(),
+                 model=TemplateModel(),limits=Limits(documents=15))['report']
+    assert len(report.financial_history_sources) == 15
+    delivery = customer_report(report)['report']
+    assert sum(len(r['values']) for r in delivery['financial_history']) == 15
+    assert {s.source_id for s in history} <= {s['source_id'] for s in delivery['sources']}
+
+
+def test_limited_analysis_discloses_incomplete_editorial_approval(tmp_path):
+    report = sample(tmp_path,editor=True)
+    report.editorial['status']='needs_revision'
+    delivery=customer_report(report)
+    assert delivery['publication']['status']=='limited'
+    assert any('전체 편집 승인은 미완료' in text for text in delivery['report']['limitations'])

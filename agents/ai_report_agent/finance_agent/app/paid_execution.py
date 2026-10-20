@@ -25,9 +25,15 @@ class RecordedPaidModel:
         try:
             draft = self.model.write(evidence, comparisons)
         except Exception:
+            diagnostic = getattr(self.model, 'draft_diagnostic', None)
+            if diagnostic:
+                write_json(self.directory / 'diagnostic_write.json', diagnostic)
             record.update(status='failed', tokens=getattr(self.model, 'tokens', None))
             write_json(self.directory / 'paid.json', record)
             raise
+        diagnostic = getattr(self.model, 'draft_diagnostic', None)
+        if diagnostic:
+            write_json(self.directory / 'diagnostic_write.json', diagnostic)
         record.update(status='completed', tokens=getattr(self.model, 'tokens', None))
         write_json(self.directory / 'paid.json', record)
         return draft
@@ -48,13 +54,16 @@ class RecordedPaidModel:
             result = function()
         except Exception:
             record.update(status='failed',tokens=getattr(self.model,'tokens',None))
-            diagnostic = getattr(self.model,'editorial_diagnostic',None)
+            diagnostic = getattr(self.model, 'draft_diagnostic' if stage == 'revision' else 'editorial_diagnostic', None)
             if diagnostic:
                 write_json(self.directory/('diagnostic_'+stage+'.json'),diagnostic)
             write_json(path,record)
             total.update(status='failed',tokens=getattr(self.model,'tokens',None))
             write_json(total_path,total)
             raise
+        diagnostic = getattr(self.model, 'draft_diagnostic' if stage == 'revision' else 'editorial_diagnostic', None)
+        if diagnostic:
+            write_json(self.directory/('diagnostic_'+stage+'.json'), diagnostic)
         record.update(status='completed',tokens=getattr(self.model,'tokens',None))
         write_json(path,record)
         total.update(status='completed',tokens=getattr(self.model,'tokens',None))

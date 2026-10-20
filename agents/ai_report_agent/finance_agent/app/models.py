@@ -37,6 +37,18 @@ class BedrockDraft(StrictModel):
                                  for c in getattr(self,section)] for section in ('positives','risks')},
                      watch_items=self.watch_items)
 
+def parse_saved_draft_tool(arguments):
+    """JSON 문자열로 직렬화된 목록만 복원하며 내용·인용은 생성하지 않는다."""
+    import json
+    if not isinstance(arguments, dict):
+        raise ValueError('초안 도구 입력 형식 오류')
+    repaired = dict(arguments)
+    for field in ('summary', 'issues', 'positives', 'risks', 'watch_items'):
+        if isinstance(repaired.get(field), str):
+            repaired[field] = json.loads(repaired[field])
+    return BedrockDraft.model_validate(repaired)
+
+
 class ReportModel(Protocol):
     def write(self, evidence, comparisons) -> Draft: ...
 
@@ -137,7 +149,7 @@ class BedrockModel:
                    'python_comparisons': [c.model_dump(mode='json') for c in comparisons],
                    'analysis_focus': self.focus}
         payload['retrieval_context'] = {k:v for k,v in (self.research_context or {}).items()
-                                        if k not in ('verified_indicators','user_question')}
+                                        if k not in ('verified_indicators','user_question','business_research')}
         payload['user_question'] = (self.research_context or {}).get('user_question', '')
         payload['verified_indicators'] = (self.research_context or {}).get('verified_indicators', [])
         payload['business_research'] = (self.research_context or {}).get('business_research')
@@ -161,17 +173,36 @@ class BedrockModel:
         except Exception as error:
             raise BedrockCallError(safe_bedrock_error(error)) from None
         raw = response.get('raw')
+        self.draft_diagnostic = {
+            'stage':'revision' if getattr(self,'editorial_feedback',None) else 'write',
+            'content':getattr(raw,'content',None), 'tool_calls':getattr(raw,'tool_calls',[]),
+            'invalid_tool_calls':getattr(raw,'invalid_tool_calls',[]),
+            'stop_reason':getattr(raw,'response_metadata',{}).get('stopReason'),
+            'parsing_error_type':type(response['parsing_error']).__name__ if response.get('parsing_error') else None,
+        }
         usage = getattr(raw, 'usage_metadata', None)
         if usage:
             self.tokens = {k:(self.tokens or {}).get(k,0)+int(usage[k]) for k in ('input_tokens','output_tokens','total_tokens') if k in usage}
-        if response.get('parsing_error') or response.get('parsed') is None:
-            raise ValueError('Bedrock 구조화 응답 검증 실패; 추가 LLM 호출하지 않음')
-        parsed = BedrockDraft.model_validate(response['parsed'])
+        try:
+            if response.get('parsed') is not None and not response.get('parsing_error'):
+                parsed = BedrockDraft.model_validate(response['parsed'])
+            else:
+                calls = getattr(raw, 'tool_calls', [])
+                if len(calls) != 1 or calls[0].get('name') != 'BedrockDraft':
+                    raise ValueError('초안 구조화 도구 응답 누락 또는 중복')
+                parsed = parse_saved_draft_tool(calls[0].get('args'))
+                self.draft_diagnostic['serialization_repaired'] = True
+        except (ValueError, TypeError) as error:
+            self.draft_diagnostic['validation_error_type'] = type(error).__name__
+            if hasattr(error, 'errors'):
+                self.draft_diagnostic['validation_errors'] = error.errors(include_input=False, include_context=False, include_url=False)
+            raise ValueError('Bedrock 구조화 응답 검증 실패; 상세는 로컬 진단 기록 참조') from None
         self.quote_resolutions = getattr(self,'quote_resolutions',[])
         for point in [*parsed.positives, *parsed.risks]:
             if point.evidence_ref:
                 quote = quotes.get(point.evidence_ref)
                 if not quote or quote['source_id'] not in point.source_ids:
+                    self.draft_diagnostic['citation_error'] = dict(evidence_ref=point.evidence_ref, source_ids=point.source_ids)
                     raise ValueError('인용 ID 또는 출처 연결 오류')
                 point.evidence_quote = quote['text']
                 # 선택한 인용 ID를 단어 중복만으로 다른 구절로 바꾸지 않는다.
@@ -187,7 +218,16 @@ class BedrockModel:
         return draft
 
     def revise(self, draft, evidence, comparisons, feedback):
-        self.editorial_feedback = {'review':feedback, 'previous_draft':draft.model_dump(mode='json')}
+        # 내부 Draft의 중첩 reasoning을 모델 출력 BedrockDraft의 평평한 필드로 변환한다.
+        # 이전 초안의 내부 스키마를 그대로 주면 보완 시 출력 도구 스키마와 충돌한다.
+        previous = {section:[dict(text=c.text,kind=c.kind,source_ids=c.source_ids)
+                             for c in getattr(draft,section)] for section in ('summary','issues')}
+        for section in ('positives','risks'):
+            previous[section] = [dict(title=c.heading or c.text,source_ids=c.source_ids,
+                                     **c.reasoning.model_dump(mode='json'))
+                                 for c in getattr(draft,section) if c.reasoning]
+        previous['watch_items'] = draft.watch_items
+        self.editorial_feedback = {'review':feedback, 'previous_draft':previous}
         try:
             return self.write(evidence, comparisons)
         finally:
@@ -220,6 +260,7 @@ focus에서 요청한 긍정/위험이 비어 있거나 요약이 쟁점을 설�
 조달 물량 가시성 자체를 가격 고정과 혼동하지 않는다. 계약 존재에 근거한 조건부 공급 계획 해석은 허용하되 고정가격·원가 절감·구매자 가동률 상승을 단정하면 거부한다.
 instruction에는 어느 출처의 어떤 사실을 사용하거나 어떤 가정을 제거할지 실행 가능한 수정 지시를 적는다.
 시장 기대 수치가 없으면 기대 상회/미달을 요구하지 않는다. 불필요한 수치·목표주가·매수매도 추천을 요구하지 않는다.'''
+        instruction += '\nclaims에는 실제 존재하는 문장만 0부터의 index로 평가한다. 빈 섹션 보완 지시는 overall에 적고 -1 인덱스의 가상 문장을 만들지 않는다.'
         instruction += '\nverified_indicators의 confirmed 값은 이미 확인된 자료다. 확인된 실적과 미확인 원인을 구분하고, 확인된 지표까지 자료 부족으로 서술하면 수정한다. 누적 기간·기말 잔액·연결/별도와 비교 제한을 지킨다. 미확보를 미공개로 단정하지 않는다.'
         payload = {'draft':draft.model_dump(mode='json'), 'evidence':[d.model_dump(mode='json') for d in evidence],
                    'comparisons':[c.model_dump(mode='json') for c in comparisons], 'focus':self.focus,
@@ -241,7 +282,7 @@ instruction에는 어느 출처의 어떤 사실을 사용하거나 어떤 가�
             calls = getattr(response.get('raw'), 'tool_calls', [])
             if len(calls) == 1 and calls[0].get('name') == 'EditorialReview':
                 try:
-                    repaired = parse_saved_review_tool(calls[0]['args'])
+                    repaired = parse_saved_review_tool(calls[0]['args'], draft=draft)
                 except (ValueError, TypeError, KeyError):
                     pass
                 else:

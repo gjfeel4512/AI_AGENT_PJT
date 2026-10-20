@@ -38,13 +38,42 @@ def _reviewed_claims(report):
     return sections
 
 
+def financial_history(report):
+    """연간 누적 자료만 묶고 연결·별도 기준과 출처를 보존한다."""
+    metrics = ('매출액', '영업이익', '당기순이익')
+    selected = {}
+    factors = {'원': Decimal('0.00000001'), '백만원': Decimal('0.01'), '억원': Decimal(1)}
+    explicit = {(s.financial.basis, s.financial.year, s.financial.metric)
+                for s in report.financial_history_sources if s.financial}
+    narrative = [s for s in report.sources if not s.financial or
+                 (s.financial.basis, s.financial.year, s.financial.metric) not in explicit]
+    for source in sorted([*narrative, *report.financial_history_sources], key=lambda s: s.published_at):
+        f = source.financial
+        if (not f or f.metric not in metrics or f.quarter != 4 or f.period != '누적'
+                or source.company_code != report.company_code or f.year > report.as_of.year
+                or source.published_at.date() > report.as_of or not f.value.is_finite()):
+            continue
+        selected[(f.basis, f.year, f.metric)] = dict(
+            metric=f.metric, value=str(f.value * factors[f.unit]), source_ids=[source.source_id])
+    result = []
+    for basis in ('연결', '별도'):
+        available = [year for b, year, metric in selected if b == basis]
+        if not available:
+            continue
+        latest = report.as_of.year - 1
+        for year in range(latest - 4, latest + 1):
+            values = [selected[(basis, year, m)] for m in metrics if (basis, year, m) in selected]
+            result.append(dict(year=year, basis=basis, unit='억원', values=values))
+    return result
+
+
 def customer_report(report):
     # Revalidate stored reports too; removing a warning never grants publication approval.
     from .schemas import Report
     report = Report.model_validate_json(report.model_dump_json())
     reviewed = _reviewed_claims(report)
     analytical = any(reviewed.values())
-    has_financials = bool(report.financials or any(i.status == 'confirmed' for i in report.indicators))
+    has_financials = bool(report.financial_history_sources or report.financials or any(i.status == 'confirmed' for i in report.indicators))
     demo = report.execution.mode in ('mock','replay')
     kind = 'analysis' if analytical and not demo else 'financial_summary' if has_financials else 'withheld'
     publication = dict(status='ready' if kind=='analysis' and report.editorial.get('status')=='approved' else 'limited' if kind=='analysis' or has_financials else 'withheld',
@@ -85,6 +114,8 @@ def customer_report(report):
                         kind='fact',source_ids=i['source_ids']) for i in indicators
                    if (i['year'],i['quarter'])==latest][:3]
     limitations=[]
+    if kind == 'analysis' and report.editorial.get('status') != 'approved':
+        limitations.append('전체 편집 승인은 미완료이며, 검토를 통과한 문장만 제공합니다. 수정이 필요한 문장은 제외했습니다.')
     if kind!='analysis':
         limitations.append('전사 재무자료만으로 개별 사업·제품의 수익성과 실적 변동 원인을 확정할 수 없습니다.')
         limitations.append('가동률·제품별 수익성·고객 발주 변화에 대한 해석은 추가 자료 확인이 필요합니다.')
@@ -110,12 +141,17 @@ def customer_report(report):
                      '사업별 가동률·제품별 수익성 자료가 확보되면 실적 변동 원인을 추가 분석합니다.']
     result = dict(company_name=report.company_name,company_code=report.company_code,as_of=str(report.as_of),
                   summary=summary,**sections,financials=[c.model_dump(mode='json') for c in report.financials],
-                  indicators=indicators,limitations=limitations,watch_items=follow_up)
+                  indicators=indicators,financial_history=financial_history(report),limitations=limitations,watch_items=follow_up)
     used = {sid for c in [*summary,*sections['issues'],*sections['positives'],*sections['risks'],
                          *result['financials'],*indicators] for sid in c['source_ids']}
+    used.update(sid for row in result['financial_history'] for value in row['values'] for sid in value['source_ids'])
+    all_sources = {s.source_id:s for s in [*report.financial_history_sources, *report.sources]}
+    if any(s.provider == 'team-finance-agent' and s.source_id in used for s in all_sources.values()):
+        limitations.append('팀 재무 Agent의 연간 자료는 원 공시 공개일이 응답에 없어 기준일 당시 이용 가능 여부를 확인하지 못했습니다.')
     result['sources']=[dict(source_id=s.source_id,title=s.title,url=str(s.url),
-                            published_at=s.published_at.isoformat(),coverage=s.coverage)
-                       for s in report.sources if s.source_id in used]
+                            published_at=s.published_at.isoformat(),coverage=s.coverage,
+                            publication_date_known=s.provider != 'team-finance-agent')
+                       for s in all_sources.values() if s.source_id in used]
     return dict(publication=publication,report=result)
 
 
@@ -138,6 +174,12 @@ def customer_markdown(delivery):
                   '','| 지표·기간·기준 | 값 | 출처 |','|---|---:|---|']
         for i in report['indicators']:
             lines.append(f"| {i['metric']} · {i['year']} Q{i['quarter']} · {i['basis']} · {i['period']} | {_number(i['value'])}{i['unit']} | {', '.join(i['source_ids'])} |")
+    if report['financial_history']:
+        lines += ['', '## 최근 5개년 연간 실적', '', '팀 DB 우선 · 누락값 DART 보완 · DB 저장 없음 · 단위: 억원', '', '| 연도·기준 | 매출액 | 영업이익 | 당기순이익 |', '|---|---:|---:|---:|']
+        for row in report['financial_history']:
+            values = {v['metric']:v for v in row['values']}
+            cells = [_number(values[m]['value']) + ' (' + ', '.join(values[m]['source_ids']) + ')' if m in values else '미확보' for m in ('매출액','영업이익','당기순이익')]
+            lines.append('| ' + str(row['year']) + ' · ' + row['basis'] + ' | ' + ' | '.join(cells) + ' |')
     for key,title in [('limitations','분석 범위와 자료 한계'),('watch_items','다음에 확인할 변화')]:
         if report[key]: lines += ['','## '+title,'']+['- '+x for x in report[key]]
     lines += ['','## 출처','']

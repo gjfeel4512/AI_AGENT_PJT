@@ -72,6 +72,15 @@ def markdown(report):
             value = f'{i.value}{i.unit}' if i.value is not None else '-'
             note = (f'전년 동기 {i.yoy_percent:+}%; ' if i.yoy_percent is not None else '')+i.comparison_note+'; '+i.note
             lines.append(f'| {i.metric} | {period} | {value} | {names[i.status]} | {note} | {", ".join(i.source_ids) or "-"} |')
+    if report.financial_history_sources:
+        from .publication import financial_history
+        lines += ['', '## 최근 5개년 연간 실적', '', '팀 DB 우선 조회, 누락값만 DART 보완. 보완 실적은 DB에 저장하지 않음. 연결 기준, 단위: 억원.', '', '| 연도 | 매출액 | 영업이익 | 당기순이익 |', '|---|---:|---:|---:|']
+        for row in financial_history(report):
+            values = {v['metric']: v for v in row['values']}
+            cells = [values[m]['value'] + ' (' + ', '.join(values[m]['source_ids']) + ')' if m in values else '자료 없음' for m in ('매출액', '영업이익', '당기순이익')]
+            lines.append('| ' + str(row['year']) + ' | ' + ' | '.join(cells) + ' |')
+        for source in report.financial_history_sources:
+            lines.append('- [' + source.source_id + '](' + str(source.url) + ') · ' + source.provider)
     if report.events:
         lines += ['', '## 잠정 사건 묶음', '', '같은 사건 후보를 모은 목록이며 독립 출처의 교차 검증이나 사건의 동일성 확정을 뜻하지 않습니다.', '']
         for group in report.events:

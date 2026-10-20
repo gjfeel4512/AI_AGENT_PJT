@@ -102,3 +102,7 @@ LLM 시도는 호출 전에 세며 재시도도 동일 예산을 사용합니다
 3단계 진행: FastAPI `/reports`, `/health`에 mock/public/live 무료 실행, 실행 ID별 결과·로그, 안전한 실패 분류, 실패 후 마지막 호출 계수 보존 및 자식 프로세스 강제 시간 상한을 추가했습니다. 실행은 `python run_service.py`, 독립 설치는 `requirements-service.txt`를 사용합니다. [3단계 문서](md/step3.md)와 [정기 점검 기록](md/maintenance_log.md)을 확인하세요. 실제 문서 평가셋 강화와 필요한 무료 API 검증은 남아 있습니다. MCP, 메모리, 프런트엔드, Terraform은 핵심 기능 완성 후 필요할 때 추가합니다.
 
 참고: [기존 학습 저장소](https://github.com/hosose/ai_agent/tree/step21-service-cloud-)의 README, requirements, LLM, graph/state, retrieval, harness, service, output을 읽고 단계별 한국어 문서 방식을 유지했습니다. 빈 작업 폴더에 새 프로젝트만 추가했으며 기존 저장소 전체를 복사하지 않았습니다. [LangGraph Graph API 공식 문서](https://docs.langchain.com/oss/python/langgraph/graph-api)와 [Pydantic 모델 문서](https://pydantic.dev/docs/validation/latest/concepts/models/)를 참고했습니다.
+
+## 최근 5개년 실적 조회
+
+live 리포트는 최근 완료된 5개 사업연도(2026년 기준 2021~2025년)의 연결 매출액·영업이익·당기순이익을 팀 DB의 agent_financial_cache에서 읽기 전용으로 조회합니다. FINANCE_TEAM_DATABASE_URL 또는 팀 루트 .env의 VECTOR_DB_* 연결 설정을 사용하며, FINANCE_DATABASE_URL(RAG DB)과 구분합니다. 누락된 연도·항목만 OpenDART 사업보고서로 보완하고, 수집값을 DB에 저장하지 않습니다. 그래프·JSON·Markdown에 값과 공시 출처를 보존하고 미확보 값을 0으로 채우지 않습니다. 기준일 이후 공시 및 연결/별도 혼합을 제외합니다. 기존 FINANCE_TEAM_AGENT_URL 경로는 리포트 생성에서 사용하지 않습니다(팀 Agent가 DB에 캐시를 쓸 수 있기 때문).

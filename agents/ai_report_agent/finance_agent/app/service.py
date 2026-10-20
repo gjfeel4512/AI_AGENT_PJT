@@ -105,7 +105,8 @@ def create_app(output_root=None, runner=None):
             if report:
                 return {'run_id': run_id, 'report': report.model_dump(mode='json'), 'plan': record.get('plan'), 'reused': True}
             return JSONResponse({'run_id': run_id, 'status': record['status'], 'reused': True,
-                                 'detail': {'error_code': record.get('error_code', 'execution_pending')}},
+                                 'detail': {'error_code': record.get('error_code', 'execution_pending'),
+                                            'limit_resource': record.get('limit_resource', 'unknown')}},
                                 status_code=202 if record['status'] == 'running' else 409)
 
         directory = root / run_id
@@ -156,11 +157,16 @@ def create_app(output_root=None, runner=None):
             else:
                 code, status = 'execution_failed', 500
             record.update(status='failed', error_code=code, elapsed_seconds=round(time.monotonic() - started, 4))
+            if isinstance(error, LimitExceeded):
+                record['limit_resource'] = error.resource
             try:
                 log()
             except OSError:
                 code, status = 'storage_unavailable', 503
-            raise HTTPException(status_code=status, detail={'run_id': run_id, 'error_code': code}) from None
+            detail = {'run_id': run_id, 'error_code': code}
+            if isinstance(error, LimitExceeded):
+                detail['limit_resource'] = error.resource
+            raise HTTPException(status_code=status, detail=detail) from None
         record['elapsed_seconds'] = round(time.monotonic() - started, 4)
         try:
             log()
@@ -203,8 +209,10 @@ def create_app(output_root=None, runner=None):
         result = reports(request,http,idempotency_key)
         if isinstance(result,JSONResponse):
             data = json.loads(result.body)
-            return JSONResponse(customer_payload(None,data.get('run_id'),data.get('status','running'),data.get('reused',False)),
-                                status_code=result.status_code)
+            payload = customer_payload(None,data.get('run_id'),data.get('status','running'),data.get('reused',False))
+            if data.get('detail'):
+                payload['detail'] = data['detail']
+            return JSONResponse(payload, status_code=result.status_code)
         return customer_payload(Report.model_validate(result['report']),result['run_id'],reused=result.get('reused',False))
 
     return app

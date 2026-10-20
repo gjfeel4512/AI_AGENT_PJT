@@ -55,6 +55,8 @@ def main():
         code = 'limit_exceeded' if isinstance(error, LimitExceeded) else (
             'invalid_report' if isinstance(error, ValueError) else 'execution_failed')
         payload = {'error_code': code}
+        if isinstance(error, LimitExceeded):
+            payload['limit_resource'] = error.resource
     result_path.write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
 
 

@@ -5,7 +5,16 @@ from pydantic import Field
 from .schemas import StrictModel
 
 class LimitExceeded(RuntimeError):
-    pass
+    def __init__(self, message, resource=None):
+        super().__init__(message)
+        self.resource = resource or {
+            '실행 시간 상한 초과': 'time',
+            '도구 호출 상한 초과': 'tools',
+            'LLM 호출 상한 초과 (재시도 포함)': 'llm',
+            '수집 자료 수 상한 초과': 'documents',
+            'HTTP 요청 상한 초과': 'http',
+            '로컬 임베딩 호출 상한 초과': 'embeddings',
+        }.get(message, 'unknown')
 
 class Limits(StrictModel):
     llm_calls: int = Field(default=3, ge=0)

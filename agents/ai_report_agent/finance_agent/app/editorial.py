@@ -43,7 +43,7 @@ WRITER_INSTRUCTION = '''한국어 기업 리포트를 작성하는 애널리스�
 - watch_items는 최대 네 개의 판단 조건이다. 독자 본문에 구현 키, 목표주가, 주가 예측, 매수·매도 추천을 쓰지 않는다.'''
 
 
-def parse_saved_review_tool(arguments):
+def parse_saved_review_tool(arguments, draft=None):
     """이미 반환된 검토의 알려진 직렬화 오류만 복원한다. 점수·판정은 생성하지 않는다."""
     import json
     import re
@@ -60,6 +60,18 @@ def parse_saved_review_tool(arguments):
                 raise ValueError('검토 응답의 불명확한 나머지 데이터')
             repaired['overall'] = match[1]
         repaired['claims'] = parsed
+    if isinstance(repaired.get('claims'), list) and draft is not None:
+        claims, missing = [], []
+        for claim in repaired['claims']:
+            if (isinstance(claim, dict) and claim.get('index') == -1
+                    and claim.get('section') in ('summary','issues','positives','risks')
+                    and not getattr(draft, claim['section']) and claim.get('verdict') in ('revise','remove')):
+                missing.append(f"{claim['section']}: {claim.get('problem','')} 수정 지시: {claim.get('instruction','')}")
+            else:
+                claims.append(claim)
+        repaired['claims'] = claims
+        if missing:
+            repaired['overall'] = repaired.get('overall','') + '\n' + '\n'.join(missing)
     return EditorialReview.model_validate(repaired)
 
 

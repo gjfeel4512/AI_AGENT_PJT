@@ -19,6 +19,9 @@ class NaverNews:
         result = []
         seen_urls = set()
         for page in range(self.limits.pages):
+            if getattr(self.transport, 'calls', 0) >= getattr(self.transport, 'limits', self.limits).http_calls:
+                self.warnings.append('외부 조회 한도 도달: 추가 뉴스 검색 중단; 확보한 자료로 분석 계속')
+                break
             raw = self.transport.json('https://openapi.naver.com/v1/search/news.json',
                 {'query': company['name'] + (' '+query if query else ''), 'display':100, 'start':page*100+1, 'sort':'date'}, self.headers)
             items = raw.get('items', [])
@@ -67,7 +70,8 @@ class NaverNews:
         result, attempted = [], 0
         for source in documents:
             url = self.article_links.get(source.source_id, '')
-            if attempted < 3 and trusted_article(url):
+            remaining = getattr(self.transport, 'limits', self.limits).http_calls - getattr(self.transport, 'calls', 0)
+            if attempted < 3 and trusted_article(url) and remaining > 0:
                 attempted += 1
                 try:
                     raw = self.transport.get(url, allow_redirects=False)
@@ -79,5 +83,7 @@ class NaverNews:
                         self.warnings.append(f'{source.source_id}: 본문 영역/날짜 확인 불가; 검색 요약만 사용')
                 except (ProviderError, ValueError):
                     self.warnings.append(f'{source.source_id}: 기사 본문 확보 실패; 검색 요약만 사용')
+            if remaining <= 0:
+                self.warnings.append('외부 조회 한도 도달: 기사 본문 추가 수집 중단; 확보한 본문·검색 요약 사용')
             result.append(source)
         return result

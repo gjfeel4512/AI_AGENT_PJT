@@ -195,6 +195,7 @@ class Report(StrictModel):
     watch_items: list[str]
     uncertainties: list[str]
     sources: list[Evidence]
+    financial_history_sources: list[Evidence] = Field(default_factory=list)
     execution: Execution
     analysis_status: AnalysisStatus | None = None
     requested_sections: list[Literal['financials', 'issues', 'positives', 'risks']] | None = None
@@ -206,6 +207,13 @@ class Report(StrictModel):
 
     @model_validator(mode='after')
     def source_links(self):
+        history = self.financial_history_sources
+        if len(history) > 30 or len({s.source_id for s in history}) != len(history):
+            raise ValueError('연간 재무자료 수 또는 중복 오류')
+        if any(s.company_code != self.company_code or not s.financial or s.financial.quarter != 4
+               or s.financial.period != '누적' or s.financial.year > self.as_of.year
+               or s.published_at.astimezone(KST).date() > self.as_of for s in history):
+            raise ValueError('연간 재무자료 기업·기간 오류')
         ids = {s.source_id for s in self.sources}
         if len(ids) != len(self.sources):
             raise ValueError('source_id 중복')
