@@ -6,3 +6,7 @@ __pycache__/
 outputs/
 data/cache/
 data/captured/
+
+# Local test artifacts and service session logs
+.qa_*/
+service-session.*.log
