@@ -56,18 +56,23 @@ def test_financials_returns_structured_years():
         "company": "삼성전자", "stock_code": "005930", "unit": "원",
         "years": {"2024": {"revenue": 1000, "operating_income": 100, "net_income": 80}},
     }
-    with patch("agent.api.get_financial_statements_range", return_value=fake_result) as mock_fn:
+    # _get_dart_client도 같이 patch한다 - 안 하면 DART_API_KEY 없는 환경(CI)에서
+    # FinancialClient() 생성 자체가 터져서, get_financial_statements_range를 patch해도
+    # 그 전에 500이 난다.
+    with patch("agent.api._get_dart_client", return_value="fake-client"), \
+         patch("agent.api.get_financial_statements_range", return_value=fake_result) as mock_fn:
         client = TestClient(app)
         resp = client.post("/financials", json={"company": "삼성전자", "years": 5})
 
     assert resp.status_code == 200
     body = resp.json()
     assert body["years"]["2024"] == {"revenue": 1000, "operating_income": 100, "net_income": 80}
-    mock_fn.assert_called_once_with(mock_fn.call_args[0][0], "삼성전자", 5)
+    mock_fn.assert_called_once_with("fake-client", "삼성전자", 5)
 
 
 def test_financials_returns_404_for_unknown_company():
-    with patch("agent.api.get_financial_statements_range", return_value={"error": "회사를 찾지 못했습니다."}):
+    with patch("agent.api._get_dart_client", return_value="fake-client"), \
+         patch("agent.api.get_financial_statements_range", return_value={"error": "회사를 찾지 못했습니다."}):
         client = TestClient(app)
         resp = client.post("/financials", json={"company": "없는회사"})
 

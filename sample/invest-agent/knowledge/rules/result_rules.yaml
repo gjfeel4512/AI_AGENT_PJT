@@ -1,0 +1,21 @@
+# ─────────────────────────────────────────────────────────────
+# result_rules.yaml : API 응답을 받은 "후" 검사 (validate_result 노드)
+# ─────────────────────────────────────────────────────────────
+version: 0.1.0
+
+rules:
+  - id: contract_fields_present
+    desc: data_contracts 의 required 필드가 모두 채워져야 한다
+    require: [contract_required_fields]
+    on_failure: requery
+
+  - id: not_empty
+    desc: 응답 0건이면 휴장일 · 장 시작 전일 가능성. 직전 영업일로 다시 조회
+    require: [row_count_gt: 0]
+    on_failure: requery_prev_business_day
+
+  - id: as_of_fresh
+    desc: realtime 질문인데 기준 시각이 30분 넘게 지났으면 고객에게 알린다
+    when: { time: realtime }
+    require: [as_of_within_minutes: 30]
+    on_failure: warn_user

@@ -1,0 +1,20 @@
+# ─────────────────────────────────────────────────────────────
+# combination_rules.yaml : 여러 결과를 합치기 전에 검사 (combine 노드)
+#   예) "SK하이닉스와 삼성전자의 재무제표 차이" 같은 비교 질문
+# ─────────────────────────────────────────────────────────────
+version: 0.1.0
+
+rules:
+  - id: financial_same_period_diff
+    desc: 재무 비교는 같은 지표 · 같은 기간 · 같은 기준(연결/별도)끼리만 계산
+    applies_to: financial_item
+    require_same: [metric_id, period, basis]
+    normalize: { unit: 원 }
+    on_failure: requery_or_mark_not_comparable
+
+  - id: investor_flow_same_date
+    desc: 투자자 매매 결합은 같은 날짜 · 같은 단위끼리만
+    applies_to: investor_flow
+    require_same: [date]
+    normalize: { unit: 백만원 }
+    on_failure: requery

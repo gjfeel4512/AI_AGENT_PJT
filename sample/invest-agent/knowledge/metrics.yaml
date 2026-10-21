@@ -1,0 +1,57 @@
+# ─────────────────────────────────────────────────────────────
+# metrics.yaml : 재무 Agent 의 지표 사전 (semantic layer)
+#   - 고객 지표명(aliases) → DART 표준 계정 ID(account_ids)
+#   - 파생 지표는 formula 로 계산 (SQL 밖에서 Python 이 계산)
+#   - 회사마다 다른 계정은 account_ids / account_nm 에 추가
+# ─────────────────────────────────────────────────────────────
+version: 0.1.0
+
+metrics:
+  revenue:
+    label: 매출액
+    aliases: [매출액, 매출, 영업수익]
+    account_ids: [ifrs-full_Revenue]
+  operating_income:
+    label: 영업이익
+    aliases: [영업이익, 영업익, 영업손익]
+    account_ids: [dart_OperatingIncomeLoss]
+  net_income:
+    label: 당기순이익
+    aliases: [순이익, 당기순이익]
+    account_ids: [ifrs-full_ProfitLoss]
+  total_liabilities:
+    label: 부채총계
+    aliases: [부채총계, 총부채]
+    account_ids: [ifrs-full_Liabilities]
+  total_equity:
+    label: 자본총계
+    aliases: [자본총계, 자기자본]
+    account_ids: [ifrs-full_Equity]
+  operating_margin:
+    label: 영업이익률
+    aliases: [영업이익률, 영업마진, 이익률]
+    formula: operating_income / revenue * 100
+    unit: "%"
+  debt_ratio:
+    label: 부채비율
+    aliases: [부채비율]
+    formula: total_liabilities / total_equity * 100
+    unit: "%"
+
+periods:                    # 고객 표현 → 보고서 코드
+  연간:  { reprt_code: "11011" }
+  반기:  { reprt_code: "11012" }
+  1분기: { reprt_code: "11013" }
+  3분기: { reprt_code: "11014" }
+
+defaults:
+  fs_div: CFS               # 말이 없으면 연결 기준
+  bsns_year: last_year
+
+# SQL 템플릿 : LLM 이 SQL 을 쓰지 않고, 값만 채운다
+sql_template: |
+  SELECT corp_code, bsns_year, fs_div, account_id, account_nm, thstrm_amount
+  FROM fin_statement
+  WHERE corp_code IN :corp_codes
+    AND bsns_year = :bsns_year AND reprt_code = :reprt_code AND fs_div = :fs_div
+    AND account_id IN :account_ids
