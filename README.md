@@ -73,7 +73,7 @@ AI_AGENT_PJT/
 
 ## 다음 단계
 
-1. 공시 원문 다운로드/파싱 워커 개발 (`vector_search`가 지금 항상 빈 결과인 이유 — `document_chunks.content`를 채우는 워커가 없음)
+1. ~~공시 원문 다운로드/파싱 워커 개발~~ → 보류(2026-10-21). 실사용 중인 도구 5개는 전부 숫자 기반이라 "공시 본문 검색"이 필요했던 적이 없음 — 수요 생기면 재검토. `document_chunks.content`는 계속 빈 상태.
 2. 공시팀 파이프라인과 재무 Agent 간 연동 방식 확정 — 지금은 재무 Agent가 1회성 k8s Job(CLI)으로만 테스트됨, 다른 Agent가 호출할 방법이 없음
 3. Fargate 파드 로그를 CloudWatch로 영구 보존 (지금은 Job 지우면 로그도 같이 사라짐)
 4. EKS 퍼블릭 엔드포인트 접근 IP를 팀 실제 공인 IP로 제한 (`terraform/envs/dev/variables.tf`의 `eks_public_access_cidrs`, 코드는 준비됐고 기본값만 아직 전체 개방)

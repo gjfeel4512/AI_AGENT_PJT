@@ -71,6 +71,15 @@ def test_group_name_query_asks_for_exact_company_instead_of_guessing(fake_client
     assert "삼성전자" in out["hint"]
 
 
+def test_group_name_particle_matches_final_consonant(fake_client):
+    # 받침 있는 그룹명("현대중공업") vs 없는 그룹명("포스코")에서 조사(은/는)가 갈려야 한다
+    # (2026-10-21 확장: SK/롯데/금호/현대중공업/포스코/대림 추가하면서 같이 검증).
+    with_batchim = run_tool(fake_client, "get_financial_statements", {"company": "현대중공업", "bsns_year": 2024})
+    assert "'현대중공업'은" in with_batchim["error"]
+    without_batchim = run_tool(fake_client, "get_financial_statements", {"company": "포스코", "bsns_year": 2024})
+    assert "'포스코'는" in without_batchim["error"]
+
+
 def test_ratio_tool_returns_three_years_with_source(fake_client):
     out = run_tool(fake_client, "calc_financial_ratio",
                    {"company": "테스트전자", "ratio_type": "operating_margin", "bsns_year": 2024})

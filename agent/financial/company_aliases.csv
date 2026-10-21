@@ -1,6 +1,13 @@
 type,key,value
 nickname,현대차,현대자동차
+nickname,KT,케이티
 prefix,SK,에스케이
 prefix,LG,엘지
 group,삼성,삼성전자|삼성생명|삼성SDI
 group,현대,현대자동차|현대모비스|현대제철
+group,SK,SK하이닉스|SK텔레콤|SK이노베이션
+group,롯데,롯데쇼핑|롯데케미칼|롯데지주
+group,금호,금호석유화학|금호건설
+group,현대중공업,HD현대중공업|HD현대
+group,포스코,POSCO홀딩스|포스코퓨처엠
+group,대림,DL이앤씨|DL
