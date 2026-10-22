@@ -70,6 +70,14 @@ def test_ask_rejects_missing_question_field():
     assert resp.status_code == 422
 
 
+def test_ask_rejects_oversized_question_and_history():
+    # 상한 없으면 호출하는 쪽이 거대한 질문/히스토리를 보내서 LLM 토큰 비용을 그대로
+    # 증폭시킬 수 있다(보안 리뷰 지적) - 422로 막혀야 한다.
+    client = TestClient(app)
+    assert client.post("/ask", json={"question": "a" * 2001}).status_code == 422
+    assert client.post("/ask", json={"question": "질문", "history": [{"role": "user"}] * 41}).status_code == 422
+
+
 def test_financials_returns_structured_years():
     fake_result = {
         "company": "삼성전자", "stock_code": "005930", "unit": "원",

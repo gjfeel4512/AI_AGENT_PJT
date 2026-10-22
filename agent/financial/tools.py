@@ -425,9 +425,12 @@ def vector_search(query: str, top_k: int = 5) -> dict:
         query_vector = to_pgvector_literal(embed_text(query))
         with get_cursor() as cur:
             rows = search_similar_chunks(cur, query_vector_literal=query_vector, top_k=top_k)
-    except Exception as exc:
+    except Exception:
+        # DB 연결 예외 문자열에는 호스트/DB명/계정 같은 내부 정보가 그대로 들어있을 수 있다.
+        # 서버 로그(exc_info)에만 남기고, 도구 결과(LLM 메시지 기록 -> /ask 응답으로 그대로
+        # 나감)에는 일반화된 문구만 둔다.
         logger.debug("vector_search 실패 - 빈 결과로 처리", exc_info=True)
-        return {"query": query, "hits": [], "note": f"검색을 할 수 없습니다: {exc}"}
+        return {"query": query, "hits": [], "note": "검색을 할 수 없습니다."}
 
     if not rows:
         return {"query": query, "hits": [], "note": "아직 색인된 공시 문서가 없습니다."}

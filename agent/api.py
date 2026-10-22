@@ -58,11 +58,15 @@ def _get_dart_client() -> FinancialClient:
 
 
 class AskRequest(BaseModel):
-    question: str
+    # 길이 제한 없으면 호출하는 쪽이 통째로 거대한 질문/히스토리를 보내서 LLM 토큰 비용을
+    # 그대로 증폭시킬 수 있다(보안 리뷰 지적) - 실제 질문/대화 길이를 넉넉히 덮으면서도
+    # 상한을 둔다.
+    question: str = Field(max_length=2000)
     # 이전 턴의 AskResponse.messages를 그대로 돌려보내면 그 대화에 이어서 답한다(생략하면
     # 새 대화). agent/cli.py의 REPL과 동일한 방식 - 서버는 세션을 안 들고 있고, 호출하는
-    # 쪽(화면)이 history를 들고 있다가 매번 같이 보낸다.
-    history: list[dict] = Field(default_factory=list)
+    # 쪽(화면)이 history를 들고 있다가 매번 같이 보낸다. max_length=40은 user+assistant
+    # 20턴 정도 - 그 이상 길어지면 화면 쪽에서 new 버튼으로 끊도록 유도.
+    history: list[dict] = Field(default_factory=list, max_length=40)
 
 
 class AskResponse(BaseModel):
