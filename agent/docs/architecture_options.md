@@ -1,5 +1,8 @@
 # 구조 차이: 옵션 & 트레이드오프 (단일 pod LangGraph vs 지금 구조)
 
+> **결정됨 (2026-10-22): 옵션 C 채택.** 프로세스/pod는 지금처럼 분리 유지하고,
+> Supervisor 레벨에서만 라우팅으로 통합한다. 아래 "권장" 섹션의 근거 그대로.
+
 4조 기획안(2026-10-15/16)은 세 Agent(시세·재무·보고서)가 **같은 agent-api 파드 안에서
 LangGraph Supervisor + 서브그래프**로 도는 그림이다. 지금 실제로 돌아가는 건 재무
 Agent만 독립 FastAPI+ALB로 떠 있고, 보고서 Agent(`codex/add-ai-report-agent`)는 별도
