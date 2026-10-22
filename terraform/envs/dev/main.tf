@@ -91,6 +91,20 @@ module "cicd" {
   ecr_repository_arn = module.agent_service.ecr_repository_arn
 }
 
+# 세호님(보고서 Agent, agents/ai_report_agent/finance_agent/) 전용 ECR - 본인 이미지가
+# 없어서 report-agent 네임스페이스의 테스트 배포가 우리 agent 이미지로 떠있던 문제(2026-10-22)
+# 발견 후 추가. 공유 계정 정책(DE-AI-Resource-Isolation-Policy)이 ECR을 서비스 단위로
+# 넓게 허용해서 de-ai-07이 이미 push 가능 - IRSA 역할은 따로 안 만듦(본인이 FINANCE_TEAM_
+# DATABASE_URL을 k8s Secret으로 직접 주입하는 방식이라 Secrets Manager+IRSA가 필요 없음).
+resource "aws_ecr_repository" "report_agent" {
+  name                 = "${var.project_name}-${var.environment}-report-agent"
+  image_tag_mutability = "MUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+}
+
 module "alb_controller" {
   source = "../../modules/alb-controller"
 
