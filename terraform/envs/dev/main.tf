@@ -89,8 +89,8 @@ module "alb_controller" {
 resource "aws_security_group_rule" "agent_api_from_alb" {
   type                     = "ingress"
   description              = "agent-api access from its ALB"
-  from_port                = 8000
-  to_port                  = 8000
+  from_port                = 8010
+  to_port                  = 8010
   protocol                 = "tcp"
   security_group_id        = module.eks.cluster_security_group_id
   source_security_group_id = module.alb_controller.security_group_id

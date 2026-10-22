@@ -9,7 +9,7 @@ agent/cli.py는 사람이 터미널에서 질문 하나 던지고 끝나는 1회
 받아서 써야 하는 동기 호출이라 Kafka 같은 큐 대신 HTTP로 뒀다(요청/응답 1:1, 여러
 소비자가 같이 볼 필요 없음, 버퍼링 필요한 트래픽 폭주 상황 아님).
 
-실행: uvicorn agent.api:app --host 0.0.0.0 --port 8000
+실행: uvicorn agent.api:app --host 0.0.0.0 --port 8010
 """
 from __future__ import annotations
 

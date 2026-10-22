@@ -21,9 +21,9 @@ spec:
         - name: agent
           image: 827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-agent:latest
           command: ["python", "-m", "uvicorn"]
-          args: ["agent.api:app", "--host", "0.0.0.0", "--port", "8000"]
+          args: ["agent.api:app", "--host", "0.0.0.0", "--port", "8010"]
           ports:
-            - containerPort: 8000
+            - containerPort: 8010
           env:
             - name: LLM_PROVIDER
               value: bedrock
@@ -41,10 +41,10 @@ spec:
             requests: { cpu: "500m", memory: "1Gi" }
             limits: { cpu: "500m", memory: "2Gi" }
           readinessProbe:
-            httpGet: { path: /health, port: 8000 }
+            httpGet: { path: /health, port: 8010 }
             initialDelaySeconds: 5
           livenessProbe:
-            httpGet: { path: /health, port: 8000 }
+            httpGet: { path: /health, port: 8010 }
             initialDelaySeconds: 10
 ---
 # ClusterIP: 같은 EKS 클러스터 안의 다른 Agent가 호출하는 용도로만 우선 둔다. 공시/시세
@@ -58,5 +58,5 @@ spec:
   selector:
     app: agent-api
   ports:
-    - port: 8000
-      targetPort: 8000
+    - port: 8010
+      targetPort: 8010
