@@ -85,3 +85,20 @@ def test_financials_rejects_years_outside_bounds():
     client = TestClient(app)
     assert client.post("/financials", json={"company": "삼성전자", "years": 0}).status_code == 422
     assert client.post("/financials", json={"company": "삼성전자", "years": 999999}).status_code == 422
+
+
+def test_production_ui_and_assets_are_served():
+    client = TestClient(app)
+    page = client.get("/ui/")
+    assert page.status_code == 200
+    assert 'id="messages"' in page.text
+    assert 'js/api.js' in page.text
+    for path in ("css/app.css", "js/api.js", "js/main.js"):
+        assert client.get(f"/ui/{path}").status_code == 200
+    assert client.get("/ui/missing.html").status_code == 404
+
+
+def test_ui_does_not_shadow_api_routes():
+    client = TestClient(app)
+    assert client.get("/health").json() == {"status": "ok"}
+    assert client.post("/ask", json={}).status_code == 422

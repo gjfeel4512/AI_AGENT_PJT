@@ -15,10 +15,12 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from agent.env import load_env
@@ -111,3 +113,9 @@ def financials(request: FinancialsRequest) -> FinancialsResponse:
     if "error" in result:
         raise HTTPException(status_code=404, detail=result["error"])
     return FinancialsResponse(**result)
+
+
+# Serve the production frontend from the same origin as /ask.
+# Relative to this file, independent of the launch working directory.
+FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend"
+app.mount("/ui", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="ui")

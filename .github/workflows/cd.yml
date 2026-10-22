@@ -6,6 +6,7 @@ name: CD
     paths:
       - "agent/**"
       - "pipeline/**"
+      - "frontend/**"
       - "requirements-agent.txt"
   workflow_dispatch: # Actions 탭에서 수동 트리거 - path 필터에 안 걸리는 워크플로우 자체 수정 테스트용
 
