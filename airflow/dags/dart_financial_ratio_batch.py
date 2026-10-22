@@ -1,6 +1,6 @@
 """dart_financial_ratio_batch
 
-Infra architecture.md 4장에서 설계한 4개 DAG 중 세 번째("Agent가 매 질문마다 재계산하지
+docs/Infra architecture.md 4장에서 설계한 4개 DAG 중 세 번째("Agent가 매 질문마다 재계산하지
 않고 캐시된 값을 우선 조회") 역할의 Phase 0 구현. 다만 원래 설계는 Silver(MinIO 구조화
 재무제표) -> Gold(비율) 배치를 가정했는데, 실제로 구현된 재무 Agent는 MinIO를 거치지
 않고 DART 주요계정(fnlttSinglAcnt.json)을 Postgres agent_financial_cache에 바로 캐시하는

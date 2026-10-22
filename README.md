@@ -1,6 +1,6 @@
 # AI_AGENT_PJT — DART 공시 데이터 기반 AI 금융 리서치 에이전트 파이프라인
 
-전체 설계 배경과 아키텍처는 `Infra architecture.md`에 정리되어 있다. 이 저장소는 실제 인프라 코드와 파이프라인 코드가 쌓이는 작업 공간이다.
+전체 설계 배경과 아키텍처는 `docs/Infra architecture.md`에 정리되어 있다. 이 저장소는 실제 인프라 코드와 파이프라인 코드가 쌓이는 작업 공간이다.
 
 ## 현재 단계: 로컬 + AWS 병행
 
@@ -65,11 +65,11 @@ AI_AGENT_PJT/
 
 ## 데이터 스키마
 
-상태 추적(파이프라인 진행 상황) + Silver(구조화 데이터) + Gold(임베딩·재무비율)를 `vector-db` Postgres 하나에 통합했다. 자세한 설계 배경은 `Infra architecture.md` 참고. 테이블 6개: `companies`(기업 마스터), `filings`(공시별 파이프라인 상태), `document_chunks`(텍스트 청크 + 임베딩 벡터), `financial_statements`(재무제표 원본), `financial_ratios`(사전 계산된 재무비율), `agent_financial_cache`(재무 Agent 전용 DART 조회 캐시).
+상태 추적(파이프라인 진행 상황) + Silver(구조화 데이터) + Gold(임베딩·재무비율)를 `vector-db` Postgres 하나에 통합했다. 자세한 설계 배경은 `docs/Infra architecture.md` 참고. 테이블 6개: `companies`(기업 마스터), `filings`(공시별 파이프라인 상태), `document_chunks`(텍스트 청크 + 임베딩 벡터), `financial_statements`(재무제표 원본), `financial_ratios`(사전 계산된 재무비율), `agent_financial_cache`(재무 Agent 전용 DART 조회 캐시).
 
 ## 지금까지 한 것
 
-로컬 개발 스택(`docker-compose.yml`)과 AWS 인프라(`terraform/` — network/EKS/RDS/agent-service)를 둘 다 구성했다. 공시 파이프라인(공시 조회 DAG, Kafka, 다운로드/파싱/임베딩 워커)은 아직 없음 — 담당자가 생기면 새로 시작. 재무 Agent(`agent/`)는 DART 조회·재무비율 계산·업종 평균 비교·이상치 탐지(z-score+IsolationForest)·`vector_search` 도구와 Postgres 캐시(`agent_financial_cache`)까지 완성했고, LLM은 Bedrock Claude(2026-10-14, Nova에서 재전환 — `Infra architecture.md` 10장 "정정" 참고)로 통일(Ollama/직접-Anthropic-API 어댑터는 남아있지만 현재 안 씀). 지금까지는 Agent가 요청 시점에 라이브로 캐시를 채우는 지연(lazy) 방식뿐이었는데, 2026-10-14에 두 번째 Airflow DAG(`dart_financial_ratio_batch`)을 추가해서 파일럿 40개사의 주요계정을 미리 N개년치 당겨 캐시를 채우는 배치 경로도 생겼다(로컬 docker-compose Airflow로 실제 트리거해서 동작 확인). EKS에 실제로 배포해서 Bedrock+RDS(최소권한 `agent_app` 롤)+DART API까지 엔드투엔드로 동작하는 것도 확인했다.
+로컬 개발 스택(`docker-compose.yml`)과 AWS 인프라(`terraform/` — network/EKS/RDS/agent-service)를 둘 다 구성했다. 공시 파이프라인(공시 조회 DAG, Kafka, 다운로드/파싱/임베딩 워커)은 아직 없음 — 담당자가 생기면 새로 시작. 재무 Agent(`agent/`)는 DART 조회·재무비율 계산·업종 평균 비교·이상치 탐지(z-score+IsolationForest)·`vector_search` 도구와 Postgres 캐시(`agent_financial_cache`)까지 완성했고, LLM은 Bedrock Claude(2026-10-14, Nova에서 재전환 — `docs/Infra architecture.md` 10장 "정정" 참고)로 통일(Ollama/직접-Anthropic-API 어댑터는 남아있지만 현재 안 씀). 지금까지는 Agent가 요청 시점에 라이브로 캐시를 채우는 지연(lazy) 방식뿐이었는데, 2026-10-14에 두 번째 Airflow DAG(`dart_financial_ratio_batch`)을 추가해서 파일럿 40개사의 주요계정을 미리 N개년치 당겨 캐시를 채우는 배치 경로도 생겼다(로컬 docker-compose Airflow로 실제 트리거해서 동작 확인). EKS에 실제로 배포해서 Bedrock+RDS(최소권한 `agent_app` 롤)+DART API까지 엔드투엔드로 동작하는 것도 확인했다.
 
 ## 다음 단계
 
