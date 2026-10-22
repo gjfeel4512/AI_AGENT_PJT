@@ -59,6 +59,10 @@ def _get_dart_client() -> FinancialClient:
 
 class AskRequest(BaseModel):
     question: str
+    # 이전 턴의 AskResponse.messages를 그대로 돌려보내면 그 대화에 이어서 답한다(생략하면
+    # 새 대화). agent/cli.py의 REPL과 동일한 방식 - 서버는 세션을 안 들고 있고, 호출하는
+    # 쪽(화면)이 history를 들고 있다가 매번 같이 보낸다.
+    history: list[dict] = Field(default_factory=list)
 
 
 class AskResponse(BaseModel):
@@ -66,6 +70,8 @@ class AskResponse(BaseModel):
     sources: list[dict]
     turns: int
     finished: bool
+    # 다음 질문에서 history로 그대로 돌려보낼 전체 메시지 기록(이번 턴 포함).
+    messages: list[dict]
 
 
 class FinancialsRequest(BaseModel):
@@ -92,13 +98,14 @@ def health() -> dict:
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest) -> AskResponse:
     try:
-        result = _agent.ask(request.question)
+        result = _agent.ask(request.question, history=request.history)
     except Exception as exc:
         # 원인(DART/DB 연결 문자열, 내부 경로 등이 섞인 예외 메시지일 수 있음)은 서버 로그에만
         # 남기고, 호출한 Agent/외부에는 일반화된 메시지만 돌려준다.
         logger.exception("agent.ask 실패")
         raise HTTPException(status_code=500, detail="질문을 처리하는 중 오류가 발생했습니다.") from exc
-    return AskResponse(answer=result.answer, sources=result.sources, turns=result.turns, finished=result.finished)
+    return AskResponse(answer=result.answer, sources=result.sources, turns=result.turns,
+                       finished=result.finished, messages=result.messages)
 
 
 @app.post("/financials", response_model=FinancialsResponse, response_model_exclude_none=True)

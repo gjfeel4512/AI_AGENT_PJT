@@ -19,6 +19,8 @@ def test_ask_returns_agent_result_as_json():
         sources=[{"report": "사업보고서", "rcept_no": "20250311000001", "url": "https://example.com"}],
         turns=2,
         finished=True,
+        messages=[{"role": "user", "content": "삼성전자 영업이익률 알려줘"},
+                  {"role": "assistant", "content": "삼성전자의 영업이익률은 10%입니다."}],
     )
     with patch("agent.api._agent.ask", return_value=fake_result) as mock_ask:
         client = TestClient(app)
@@ -30,7 +32,24 @@ def test_ask_returns_agent_result_as_json():
     assert body["sources"][0]["rcept_no"] == "20250311000001"
     assert body["turns"] == 2
     assert body["finished"] is True
-    mock_ask.assert_called_once_with("삼성전자 영업이익률 알려줘")
+    assert body["messages"] == fake_result.messages
+    mock_ask.assert_called_once_with("삼성전자 영업이익률 알려줘", history=[])
+
+
+def test_ask_passes_through_history_for_follow_up_questions():
+    # 화면(또는 CLI)이 이전 턴의 messages를 그대로 돌려보내면 그 대화에 이어서 답해야 한다 -
+    # 서버는 세션을 안 들고 있으니 history를 안 넘기면 FinancialAgent는 매번 새 대화로 취급한다.
+    prior_turn = [{"role": "user", "content": "삼성전자 영업이익률 알려줘"},
+                  {"role": "assistant", "content": "10%입니다."}]
+    fake_result = AgentResult(answer="작년보다 2%p 올랐습니다.", messages=[*prior_turn,
+        {"role": "user", "content": "작년과 비교하면?"}, {"role": "assistant", "content": "작년보다 2%p 올랐습니다."}])
+    with patch("agent.api._agent.ask", return_value=fake_result) as mock_ask:
+        client = TestClient(app)
+        resp = client.post("/ask", json={"question": "작년과 비교하면?", "history": prior_turn})
+
+    assert resp.status_code == 200
+    mock_ask.assert_called_once_with("작년과 비교하면?", history=prior_turn)
+    assert resp.json()["messages"] == fake_result.messages
 
 
 def test_ask_returns_generic_500_without_leaking_exception_details():

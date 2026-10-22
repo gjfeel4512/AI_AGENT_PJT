@@ -57,8 +57,8 @@ class AgentResult:
     sources: list[dict] = field(default_factory=list)
     turns: int = 0
     finished: bool = True
-    # 이번 질문까지 포함한 전체 메시지 기록 - CLI 대화형 모드가 다음 ask() 호출의 history로
-    # 그대로 넘겨서 대화를 이어간다. HTTP /ask는 아직 안 씀(요청마다 독립 질문으로 취급).
+    # 이번 질문까지 포함한 전체 메시지 기록 - CLI 대화형 모드와 HTTP /ask(agent/api.py) 둘 다
+    # 다음 ask() 호출의 history로 그대로 넘겨서 대화를 이어간다(서버는 세션을 안 들고 있음).
     messages: list[dict] = field(default_factory=list)
 
 

@@ -10,7 +10,7 @@ let slide=0,busy=false;
 const back=document.getElementById('back');
 const menu=document.getElementById('menu'),historyDialog=document.getElementById('history');
 let conversations=[],activeConversation=null;
-try{const saved=JSON.parse(localStorage.getItem('investment-live-chat-history-v1')||'[]');if(Array.isArray(saved))conversations=saved.filter(c=>typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages));}catch{}
+try{const saved=JSON.parse(localStorage.getItem('investment-live-chat-history-v1')||'[]');if(Array.isArray(saved))conversations=saved.filter(c=>typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages)).map(c=>({...c,history:Array.isArray(c.history)?c.history:[]}));}catch{}
 function saveHistory(){try{localStorage.setItem('investment-live-chat-history-v1',JSON.stringify(conversations));}catch{}}
 let historyCloseTimer;
 function openHistory(){
@@ -79,14 +79,15 @@ messages.addEventListener('scroll',()=>{if(messages.scrollHeight-messages.scroll
 document.getElementById('form').addEventListener('submit',async event=>{
  event.preventDefault();const question=input.value.trim();if(!question||busy)return;
  busy=true;send.disabled=true;
- if(!activeConversation){activeConversation={id:crypto.randomUUID(),title:question,created:Date.now(),messages:[]};conversations.push(activeConversation);messages.replaceChildren();}
+ if(!activeConversation){activeConversation={id:crypto.randomUUID(),title:question,created:Date.now(),messages:[],history:[]};conversations.push(activeConversation);messages.replaceChildren();}
  const conversation=activeConversation;
  const user={role:'user',text:question};conversation.messages.push(user);renderMessage(user);saveHistory();
  menu.hidden=true;closeHistory(true);document.getElementById('home').hidden=true;messages.hidden=false;back.hidden=false;
  input.value='';input.style.height='38px';send.hidden=true;updateInputControls();input.placeholder='이어서 질문을 입력하세요';
  const pending=append('assistant typing','응답을 준비하고 있어요');pending.setAttribute('aria-busy','true');bottom();
  let answer;
- try{const data=await askAgent(question);answer={role:'assistant',text:data.answer,sources:data.sources,finished:data.finished,turns:data.turns};}
+ // history: 이전 턴까지의 서버 메시지 기록을 그대로 돌려보내 대화를 이어간다(서버는 무상태).
+ try{const data=await askAgent(question,conversation.history);answer={role:'assistant',text:data.answer,sources:data.sources,finished:data.finished,turns:data.turns};conversation.history=data.messages;}
  catch(error){answer={role:'assistant',text:error.message,error:true};}
  const follow=messages.scrollHeight-messages.scrollTop-messages.clientHeight<100;
  renderMessage(answer,pending);pending.removeAttribute('aria-busy');conversation.messages.push(answer);saveHistory();
