@@ -17,6 +17,7 @@ import logging
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from agent.env import load_env
@@ -29,6 +30,11 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="재무 Agent API")
+# 화면(프론트) 도메인이 아직 안 정해져서 전부 허용 - 정해지면 allow_origins를 그 도메인으로 좁힐 것.
+# ALB 보안그룹이 이미 팀 IP로 막아두고 있어 지금 당장 추가 위험은 없음.
+app.add_middleware(
+    CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"]
+)
 # 요청마다 새로 안 만든다 - DART corp_code 인덱스 등 인스턴스 내부 캐시가 요청 사이에 유지돼야
 # 매번 재조회를 안 한다. uvicorn 기본(싱글 워커)에서는 공유해도 안전한 수준의 느슨한 동시성이면 충분.
 _agent = FinancialAgent()
