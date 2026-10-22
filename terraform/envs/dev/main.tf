@@ -51,11 +51,12 @@ module "agent_service" {
 
   # Claude로 전환(2026-10-14) - agent-service 역할로 직접 invoke 테스트해서 정상 동작 확인함.
   # Nova ARN도 같이 둬서 LLM_PROVIDER/BEDROCK_MODEL_ID만 바꾸면 언제든 되돌릴 수 있게 함.
+  # Haiku 4.5 -> 5.5로 올림(2026-10-22).
   bedrock_inference_profile_ids = [
-    "us.amazon.nova-lite-v1:0", "us.amazon.nova-pro-v1:0", "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "us.amazon.nova-lite-v1:0", "us.amazon.nova-pro-v1:0", "us.anthropic.claude-haiku-5-5",
   ]
   bedrock_foundation_model_ids = [
-    "amazon.nova-lite-v1:0", "amazon.nova-pro-v1:0", "anthropic.claude-haiku-4-5-20251001-v1:0",
+    "amazon.nova-lite-v1:0", "amazon.nova-pro-v1:0", "anthropic.claude-haiku-5-5",
   ]
 }
 

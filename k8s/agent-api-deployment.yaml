@@ -30,7 +30,7 @@ spec:
             - name: BEDROCK_REGION
               value: us-west-1
             - name: BEDROCK_MODEL_ID
-              value: us.anthropic.claude-haiku-4-5-20251001-v1:0
+              value: us.anthropic.claude-haiku-5-5
             - name: VECTOR_DB_SECRET_ARN
               value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-vector-db-agent-app-credentials-aXB2qa
             - name: DART_API_KEY_SECRET_ARN

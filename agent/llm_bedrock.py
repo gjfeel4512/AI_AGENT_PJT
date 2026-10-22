@@ -10,7 +10,7 @@ Nova로 전환했는데, 2026-10-14에 agent-service IAM 역할로 직접 재검
 
 사용법: .env에 LLM_PROVIDER=bedrock, BEDROCK_MODEL_ID=<크로스리전 추론 프로필 ID>
 (on-demand invocation은 지원 안 해서 us./global. 접두사 프로필 ID를 써야 함,
-예: us.anthropic.claude-haiku-4-5-20251001-v1:0), BEDROCK_REGION=us-west-1.
+예: us.anthropic.claude-haiku-5-5), BEDROCK_REGION=us-west-1.
 """
 from __future__ import annotations
 
