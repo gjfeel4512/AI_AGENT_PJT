@@ -2,12 +2,14 @@
 # 나머지는 aws-auth ConfigMap의 mapUsers에 명시적으로 추가해야 kubectl 인증이 된다.
 # 세호님(de-ai-07)이 "인증 거부" 받은 이유 - mapUsers 자체가 비어있었음.
 #
-# 2026-10-22 보안 리뷰 반영: 처음엔 system:masters(전체 클러스터 관리자)로 넣었는데,
-# 세호님이 실제로 필요한 건 agent 네임스페이스에서 자기(보고서 Agent) 배포/디버깅뿐이라
-# 과한 권한이었음 - financeagent-developers 그룹 + agent 네임스페이스 한정 edit 롤로 좁힘
-# (배포/로그/exec 등은 되지만 kube-system·다른 네임스페이스·클러스터 RBAC은 못 건드림).
+# 2026-10-22 보안 리뷰 반영(2차): 처음엔 system:masters로 넣었다가 agent 네임스페이스
+# 한정 edit로 좁혔는데, 그래도 agent 네임스페이스 안에 agent-service/supervisor-service
+# ServiceAccount(IRSA)가 같이 있어서 세호님이 자기 파드의 serviceAccountName을 그걸로
+# 지정하면 Bedrock/Secrets Manager 권한을 빌려 쓸 수 있는 권한 상승 경로가 있었음 -
+# report-agent라는 별도 네임스페이스(report-agent-namespace.yaml, 전용 Fargate 프로필
+# terraform/modules/eks/main.tf의 report_agent)로 완전히 분리해서 해결.
 #
-# 적용: kubectl apply -f k8s/aws-auth-patch.yaml
+# 적용: kubectl apply -f k8s/report-agent-namespace.yaml -f k8s/aws-auth-patch.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -31,7 +33,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: financeagent-developers-edit
-  namespace: agent
+  namespace: report-agent
 subjects:
   - kind: Group
     name: financeagent-developers
