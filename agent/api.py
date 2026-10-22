@@ -14,6 +14,7 @@ agent/cli.py는 사람이 터미널에서 질문 하나 던지고 끝나는 1회
 from __future__ import annotations
 
 import logging
+import os
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException
@@ -30,10 +31,13 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="재무 Agent API")
-# 화면(프론트) 도메인이 아직 안 정해져서 전부 허용 - 정해지면 allow_origins를 그 도메인으로 좁힐 것.
-# ALB 보안그룹이 이미 팀 IP로 막아두고 있어 지금 당장 추가 위험은 없음.
+# 화면(프론트) 도메인이 정해지면 ALLOWED_ORIGINS="https://foo.com,https://bar.com"로 설정.
+# 기본값은 빈 리스트(전부 차단) - 와일드카드로 열어두면 ALB IP 제한을 나중에 풀었을 때
+# 아무 사이트에서나 /ask(LLM 호출 비용), /financials(DART 레이트리밋)를 쓸 수 있게 된다.
+_allowed_origins = [o for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o]
 app.add_middleware(
-    CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"]
+    CORSMiddleware, allow_origins=_allowed_origins, allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 # 요청마다 새로 안 만든다 - DART corp_code 인덱스 등 인스턴스 내부 캐시가 요청 사이에 유지돼야
 # 매번 재조회를 안 한다. uvicorn 기본(싱글 워커)에서는 공유해도 안전한 수준의 느슨한 동시성이면 충분.
