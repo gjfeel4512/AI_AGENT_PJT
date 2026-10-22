@@ -9,7 +9,16 @@
 # report-agent라는 별도 네임스페이스(report-agent-namespace.yaml, 전용 Fargate 프로필
 # terraform/modules/eks/main.tf의 report_agent)로 완전히 분리해서 해결.
 #
-# 적용: kubectl apply -f k8s/report-agent-namespace.yaml -f k8s/aws-auth-patch.yaml
+# 적용 (순서 중요 - EKS를 destroy/재생성한 뒤 다시 적용할 때도 이 순서 그대로):
+#   1) kubectl delete rolebinding financeagent-developers-edit -n agent --ignore-not-found
+#      (이 파일이 agent 네임스페이스 바인딩 -> report-agent로 옮긴 이력이 있어서, 옛 걸
+#       먼저 지워야 한다 - kubectl apply는 이름이 같아도 네임스페이스가 다르면 별개
+#       리소스로 보고 새로 만들 뿐 옛 것을 안 지운다. 안 지우면 agent 네임스페이스에
+#       권한이 그대로 남아 분리가 무의미해진다.)
+#   2) kubectl apply -f k8s/report-agent-namespace.yaml -f k8s/aws-auth-patch.yaml
+#   3) 확인: kubectl get rolebindings -n agent  (아무것도 없어야 함)
+#            kubectl auth can-i create pods -n agent --as de-ai-07 --as-group financeagent-developers  (no)
+#            kubectl auth can-i create pods -n report-agent --as de-ai-07 --as-group financeagent-developers  (yes)
 apiVersion: v1
 kind: ConfigMap
 metadata:
