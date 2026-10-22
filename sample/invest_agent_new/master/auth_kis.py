@@ -44,7 +44,7 @@ class KisAuth:
         """원본과 동일하게 만료 60초 전까지 파일 캐시를 재사용한다."""
         if self._token and self._expires_at - 60 > time.time():
             self.token_source = 'memory'
-            print(f'[KIS 토큰 · 메모리 재사용] {self._token}', flush=True)
+            print('[KIS 토큰 · 메모리 재사용]', flush=True)
             return self._token
         try:
             with self._cache_path.open(encoding='utf-8') as f:
@@ -56,7 +56,7 @@ class KisAuth:
                 self._token = cache['access_token']
                 self._expires_at = float(cache['expires_at'])
                 self.token_source = 'file_cache'
-                print(f'[KIS 토큰 · 파일 캐시 재사용] {self._token}', flush=True)
+                print('[KIS 토큰 · 파일 캐시 재사용]', flush=True)
                 return self._token
         except (OSError, ValueError, TypeError):
             pass  # 원본처럼 누락·손상·만료 캐시는 새 발급으로 복구한다.
@@ -88,7 +88,7 @@ class KisAuth:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
         self.token_source = 'issued'
-        print(f'[KIS 토큰 · 신규 발급] {token}', flush=True)
+        print('[KIS 토큰 · 신규 발급]', flush=True)
         return token
 
     def headers(self, tr_id, tr_cont=''):

@@ -1,5 +1,6 @@
 import os
 import json
+import tempfile
 import time
 import requests
 from pathlib import Path
@@ -13,9 +14,8 @@ load_dotenv(BASE_DIR / ".env")
 
 # 3. 환경변수 및 상수 정의
 APP_KEY = os.environ.get("APP_KEY_REAL")
-print("APP_KEY: ", APP_KEY)
 APP_SECRET = os.environ.get("APP_SECRET_REAL")
-print("APP_SECRET: ", APP_SECRET)
+print("APP_KEY/APP_SECRET 로드됨:", bool(APP_KEY), bool(APP_SECRET))
 BASE = "https://openapi.koreainvestment.com:9443"
 
 # 4. 토큰 캐시 파일도 auth.py와 같은 폴더에 하나로 고정 관리
@@ -50,10 +50,17 @@ def get_access_token():
     token = data["access_token"]
     expires_at = time.time() + int(data.get("expires_in", 86400))
 
-    # auth.py 폴더에 토큰 캐시 저장
-    with open(TOKEN_CACHE, "w", encoding="utf-8") as f:
-        json.dump({"access_token": token, "expires_at": expires_at}, f)
+    # auth.py 폴더에 토큰 캐시 저장 (소유자만 읽기, 끊긴 쓰기 방지용 임시파일 교체)
+    fd, tmp_name = tempfile.mkstemp(dir=TOKEN_CACHE.parent, prefix=".kis-token-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"access_token": token, "expires_at": expires_at}, f)
+        os.chmod(tmp_name, 0o600)
+        os.replace(tmp_name, TOKEN_CACHE)
+    except Exception:
+        os.unlink(tmp_name)
+        raise
 
     return token
 if __name__ == "__main__":
-    print("token : ", get_access_token())
+    print("token 발급/재사용 완료 (길이:", len(get_access_token()), ")")
