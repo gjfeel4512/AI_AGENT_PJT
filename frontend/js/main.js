@@ -6,6 +6,10 @@ input.addEventListener('input',updateInputControls);
 clearInput.addEventListener('click',()=>{input.value='';input.style.height='38px';send.hidden=true;updateInputControls();input.focus();});
 // Keep the mobile keyboard open while clearing the draft.
 clearInput.addEventListener('pointerdown',e=>e.preventDefault());
+// crypto.randomUUID()는 보안 컨텍스트(HTTPS 또는 localhost)에서만 있다 - 지금 ALB가
+// 평문 HTTP라 없어서 TypeError로 submit 핸들러 전체가 멈추던 문제. 대화 구분용 ID일
+// 뿐이라 암호학적 보안은 필요 없어서 간단한 대체 생성기로 충분하다.
+function makeId(){return crypto.randomUUID?crypto.randomUUID():'id-'+Date.now()+'-'+Math.random().toString(16).slice(2);}
 let slide=0,busy=false;
 const back=document.getElementById('back');
 const menu=document.getElementById('menu'),historyDialog=document.getElementById('history');
@@ -79,7 +83,7 @@ messages.addEventListener('scroll',()=>{if(messages.scrollHeight-messages.scroll
 document.getElementById('form').addEventListener('submit',async event=>{
  event.preventDefault();const question=input.value.trim();if(!question||busy)return;
  busy=true;send.disabled=true;
- if(!activeConversation){activeConversation={id:crypto.randomUUID(),title:question,created:Date.now(),messages:[],history:[]};conversations.push(activeConversation);messages.replaceChildren();}
+ if(!activeConversation){activeConversation={id:makeId(),title:question,created:Date.now(),messages:[],history:[]};conversations.push(activeConversation);messages.replaceChildren();}
  const conversation=activeConversation;
  const user={role:'user',text:question};conversation.messages.push(user);renderMessage(user);saveHistory();
  menu.hidden=true;closeHistory(true);document.getElementById('home').hidden=true;messages.hidden=false;back.hidden=false;

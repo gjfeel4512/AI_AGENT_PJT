@@ -13,6 +13,9 @@ metadata:
     alb.ingress.kubernetes.io/subnets: subnet-0a14be5beea0ce73c,subnet-00fbece7be7c2a45e
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
     alb.ingress.kubernetes.io/healthcheck-path: /health
+    # ALB 기본 idle timeout(60초)보다 DART 조회가 더 오래 걸릴 수 있음(실측 콜드스타트
+    # 88~102초) - 그보다 길게 잡아서 화면이 응답도 에러도 못 받고 멈추는 것 방지.
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=180
 spec:
   ingressClassName: alb
   rules:
