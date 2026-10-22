@@ -37,6 +37,16 @@ class KisAuth:
 
     @classmethod
     def from_env(cls, *, session=requests, cache_path=None):
+        # EKS에선 KIS_CREDENTIALS_SECRET_ARN(IRSA로 Secrets Manager 접근)을 쓰고, 로컬은
+        # sample/.env의 APP_KEY_REAL/APP_SECRET_REAL을 쓴다(pipeline/dart_client.py의
+        # DART_API_KEY_SECRET_ARN과 같은 패턴 - 컨테이너 이미지에 평문 키를 안 구움).
+        secret_arn = os.environ.get('KIS_CREDENTIALS_SECRET_ARN')
+        if secret_arn:
+            import boto3
+            client = boto3.client('secretsmanager')
+            payload = json.loads(client.get_secret_value(SecretId=secret_arn)['SecretString'])
+            return cls(payload.get('APP_KEY_REAL'), payload.get('APP_SECRET_REAL'),
+                       session=session, cache_path=cache_path)
         load_dotenv(ENV_PATH, override=False)
         return cls(os.getenv('APP_KEY_REAL'), os.getenv('APP_SECRET_REAL'), session=session, cache_path=cache_path)
 

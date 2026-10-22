@@ -1,0 +1,27 @@
+# supervisor-api를 ALB로 외부에 노출하는 Ingress. agent-api-ingress.yaml과 같은 보안그룹/
+# 서브넷(팀 IP만 허용)을 재사용 - 별도 ALB가 하나 더 생긴다(상시 가동 비용 추가, 테스트
+# 끝나면 꺼둘 것: kubectl delete -f 이 파일).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: supervisor-api
+  namespace: agent
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/security-groups: sg-0a32701194a157e76
+    alb.ingress.kubernetes.io/subnets: subnet-0a14be5beea0ce73c,subnet-00fbece7be7c2a45e
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: supervisor-api
+                port:
+                  number: 8020

@@ -60,6 +60,25 @@ module "agent_service" {
   ]
 }
 
+module "supervisor_service" {
+  source = "../../modules/supervisor-service"
+
+  project_name = var.project_name
+  environment  = var.environment
+  aws_region   = var.aws_region
+
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  oidc_provider_url = module.eks.oidc_provider_url
+
+  # agent_service와 동일 모델 세트 - Supervisor도 Bedrock Claude Haiku 5.5를 씀.
+  bedrock_inference_profile_ids = [
+    "us.amazon.nova-lite-v1:0", "us.amazon.nova-pro-v1:0", "us.anthropic.claude-haiku-5-5",
+  ]
+  bedrock_foundation_model_ids = [
+    "amazon.nova-lite-v1:0", "amazon.nova-pro-v1:0", "anthropic.claude-haiku-5-5",
+  ]
+}
+
 module "cicd" {
   source = "../../modules/cicd"
 
@@ -94,6 +113,18 @@ resource "aws_security_group_rule" "agent_api_from_alb" {
   description              = "agent-api access from its ALB"
   from_port                = 8000
   to_port                  = 8000
+  protocol                 = "tcp"
+  security_group_id        = module.eks.cluster_security_group_id
+  source_security_group_id = module.alb_controller.security_group_id
+}
+
+# Supervisor도 agent-api와 같은 ALB 보안그룹을 재사용(같은 팀 IP 제한, 별도 Ingress/ALB) -
+# 포트만 다르게 별도 규칙으로 연다.
+resource "aws_security_group_rule" "supervisor_api_from_alb" {
+  type                     = "ingress"
+  description              = "supervisor-api access from its ALB"
+  from_port                = 8020
+  to_port                  = 8020
   protocol                 = "tcp"
   security_group_id        = module.eks.cluster_security_group_id
   source_security_group_id = module.alb_controller.security_group_id
