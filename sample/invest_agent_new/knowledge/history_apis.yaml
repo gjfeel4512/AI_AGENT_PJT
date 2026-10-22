@@ -1,0 +1,1271 @@
+# 첨부 이미지·KIS 공식 예제로 검증한 history API.
+# inputs=입력 출처, history=행 일시·수집 한계, columns=응답 열·단위.
+version: 0.1.0
+apis:
+  kis.inquire_daily_itemchartprice:
+    name: 국내주식기간별시세(일/주/월/년)
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice
+    tr_id: FHKST03010100
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      - etf
+      price_kind:
+      - current
+      data_kind:
+      - history
+      series:
+      - day
+      - week
+      - month
+      - year
+      trade_session:
+      - regular
+      provides:
+      - price
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+      FID_INPUT_DATE_1:
+        required: true
+        from: history.start_date
+      FID_INPUT_DATE_2:
+        required: true
+        from: history.end_date
+      FID_PERIOD_DIV_CODE:
+        required: true
+        from: history.period_code
+      FID_ORG_ADJ_PRC:
+        required: true
+        from: history.adjusted_code
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: history_rows
+    history:
+      data_type: price
+      group: output2
+      date_field: stck_bsop_date
+      time_field: null
+      scope: dated
+      pagination: date_backward
+      page_limit: 100
+      priority: 10
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/inquire_daily_itemchartprice/inquire_daily_itemchartprice.py
+    columns:
+      date:
+        field: stck_bsop_date
+        label: 주식 영업 일자
+        unit: null
+        type: string
+      open:
+        field: stck_oprc
+        label: 주식 시가2
+        unit: 원
+        type: decimal
+      high:
+        field: stck_hgpr
+        label: 주식 최고가
+        unit: 원
+        type: decimal
+      low:
+        field: stck_lwpr
+        label: 주식 최저가
+        unit: 원
+        type: decimal
+      close:
+        field: stck_clpr
+        label: 주식 종가
+        unit: 원
+        type: decimal
+      volume:
+        field: acml_vol
+        label: 누적 거래량
+        unit: 주
+        type: decimal
+      change:
+        field: prdy_vrss
+        label: 전일 대비
+        unit: 원
+        type: decimal
+        sign_field: prdy_vrss_sign
+      change_rate:
+        field: prdy_ctrt
+        label: 전일 대비율
+        unit: '%'
+        type: decimal
+        sign_field: prdy_vrss_sign
+    default_fields:
+    - close
+    - volume
+    outputs:
+      date:
+        path: output2.stck_bsop_date
+        type: string
+        unit: null
+      open:
+        path: output2.stck_oprc
+        type: decimal
+        unit: 원
+      high:
+        path: output2.stck_hgpr
+        type: decimal
+        unit: 원
+      low:
+        path: output2.stck_lwpr
+        type: decimal
+        unit: 원
+      close:
+        path: output2.stck_clpr
+        type: decimal
+        unit: 원
+      volume:
+        path: output2.acml_vol
+        type: decimal
+        unit: 주
+      change:
+        path: output2.prdy_vrss
+        type: decimal
+        unit: 원
+      change_rate:
+        path: output2.prdy_ctrt
+        type: decimal
+        unit: '%'
+  kis.inquire_daily_price:
+    name: 주식현재가 일자별
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/inquire-daily-price
+    tr_id: FHKST01010400
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      - etf
+      price_kind:
+      - current
+      data_kind:
+      - history
+      series:
+      - day
+      - week
+      - month
+      trade_session:
+      - regular
+      provides:
+      - price
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+      FID_PERIOD_DIV_CODE:
+        required: true
+        from: history.period_code
+      FID_ORG_ADJ_PRC:
+        required: true
+        from: history.daily_adjusted_code
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: history_rows
+    history:
+      data_type: price
+      group: output
+      date_field: stck_bsop_date
+      time_field: null
+      scope: latest
+      pagination: single
+      page_limit: 30
+      priority: 30
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/inquire_daily_price/inquire_daily_price.py
+    columns:
+      date:
+        field: stck_bsop_date
+        label: 주식 영업 일자
+        unit: null
+        type: string
+      open:
+        field: stck_oprc
+        label: 주식 시가2
+        unit: 원
+        type: decimal
+      high:
+        field: stck_hgpr
+        label: 주식 최고가
+        unit: 원
+        type: decimal
+      low:
+        field: stck_lwpr
+        label: 주식 최저가
+        unit: 원
+        type: decimal
+      close:
+        field: stck_clpr
+        label: 주식 종가
+        unit: 원
+        type: decimal
+      volume:
+        field: acml_vol
+        label: 누적 거래량
+        unit: 주
+        type: decimal
+      change:
+        field: prdy_vrss
+        label: 전일 대비
+        unit: 원
+        type: decimal
+        sign_field: prdy_vrss_sign
+      change_rate:
+        field: prdy_ctrt
+        label: 전일 대비율
+        unit: '%'
+        type: decimal
+        sign_field: prdy_vrss_sign
+    default_fields:
+    - close
+    - volume
+    outputs:
+      date:
+        path: output.stck_bsop_date
+        type: string
+        unit: null
+      open:
+        path: output.stck_oprc
+        type: decimal
+        unit: 원
+      high:
+        path: output.stck_hgpr
+        type: decimal
+        unit: 원
+      low:
+        path: output.stck_lwpr
+        type: decimal
+        unit: 원
+      close:
+        path: output.stck_clpr
+        type: decimal
+        unit: 원
+      volume:
+        path: output.acml_vol
+        type: decimal
+        unit: 주
+      change:
+        path: output.prdy_vrss
+        type: decimal
+        unit: 원
+      change_rate:
+        path: output.prdy_ctrt
+        type: decimal
+        unit: '%'
+  kis.inquire_ccnl:
+    name: 주식현재가 체결
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/inquire-ccnl
+    tr_id: FHKST01010300
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      price_kind:
+      - current
+      data_kind:
+      - history
+      series:
+      - time
+      trade_session:
+      - regular
+      provides:
+      - price
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: history_rows
+    history:
+      data_type: price
+      group: output
+      date_field: null
+      time_field: stck_cntg_hour
+      scope: latest
+      pagination: single
+      page_limit: null
+      priority: 10
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/inquire_ccnl/inquire_ccnl.py
+    columns:
+      time:
+        field: stck_cntg_hour
+        label: 주식 체결 시간
+        unit: null
+        type: string
+      price:
+        field: stck_prpr
+        label: 주식 현재가
+        unit: 원
+        type: decimal
+      trade_volume:
+        field: cntg_vol
+        label: 체결 거래량
+        unit: 주
+        type: decimal
+    default_fields:
+    - price
+    - trade_volume
+    outputs:
+      time:
+        path: output.stck_cntg_hour
+        type: string
+        unit: null
+      price:
+        path: output.stck_prpr
+        type: decimal
+        unit: 원
+      trade_volume:
+        path: output.cntg_vol
+        type: decimal
+        unit: 주
+  kis.inquire_time_itemchartprice:
+    name: 주식당일분봉조회
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/inquire-time-itemchartprice
+    tr_id: FHKST03010200
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      - etf
+      price_kind:
+      - current
+      data_kind:
+      - history
+      series:
+      - minute
+      - hour
+      trade_session:
+      - regular
+      provides:
+      - price
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+      FID_INPUT_HOUR_1:
+        required: true
+        from: history.end_time
+      FID_PW_DATA_INCU_YN:
+        required: true
+        const: Y
+      FID_ETC_CLS_CODE:
+        required: true
+        const: ''
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: history_rows
+    history:
+      data_type: price
+      group: output2
+      date_field: stck_bsop_date
+      time_field: stck_cntg_hour
+      scope: today
+      pagination: time_backward
+      page_limit: 30
+      priority: 5
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/inquire_time_itemchartprice/inquire_time_itemchartprice.py
+    columns:
+      date:
+        field: stck_bsop_date
+        label: 주식 영업일자
+        unit: null
+        type: string
+      time:
+        field: stck_cntg_hour
+        label: 주식 체결시간
+        unit: null
+        type: string
+      open:
+        field: stck_oprc
+        label: 주식 시가
+        unit: 원
+        type: decimal
+      high:
+        field: stck_hgpr
+        label: 주식 최고가
+        unit: 원
+        type: decimal
+      low:
+        field: stck_lwpr
+        label: 주식 최저가
+        unit: 원
+        type: decimal
+      price:
+        field: stck_prpr
+        label: 주식 현재가
+        unit: 원
+        type: decimal
+      trade_volume:
+        field: cntg_vol
+        label: 체결 거래량
+        unit: 주
+        type: decimal
+    default_fields:
+    - price
+    - trade_volume
+    outputs:
+      date:
+        path: output2.stck_bsop_date
+        type: string
+        unit: null
+      time:
+        path: output2.stck_cntg_hour
+        type: string
+        unit: null
+      open:
+        path: output2.stck_oprc
+        type: decimal
+        unit: 원
+      high:
+        path: output2.stck_hgpr
+        type: decimal
+        unit: 원
+      low:
+        path: output2.stck_lwpr
+        type: decimal
+        unit: 원
+      price:
+        path: output2.stck_prpr
+        type: decimal
+        unit: 원
+      trade_volume:
+        path: output2.cntg_vol
+        type: decimal
+        unit: 주
+  kis.inquire_time_dailychartprice:
+    name: 주식일별분봉조회
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice
+    tr_id: FHKST03010230
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      - etf
+      price_kind:
+      - current
+      data_kind:
+      - history
+      series:
+      - minute
+      - hour
+      trade_session:
+      - regular
+      provides:
+      - price
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+      FID_INPUT_DATE_1:
+        required: true
+        from: history.end_date
+      FID_INPUT_HOUR_1:
+        required: true
+        from: history.end_time
+      FID_PW_DATA_INCU_YN:
+        required: true
+        const: Y
+      FID_FAKE_TICK_INCU_YN:
+        required: true
+        const: ''
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: history_rows
+    history:
+      data_type: price
+      group: output2
+      date_field: stck_bsop_date
+      time_field: stck_cntg_hour
+      scope: dated
+      pagination: datetime_backward
+      page_limit: 120
+      priority: 10
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/inquire_time_dailychartprice/inquire_time_dailychartprice.py
+    columns:
+      date:
+        field: stck_bsop_date
+        label: 주식 영업 일자
+        unit: null
+        type: string
+      time:
+        field: stck_cntg_hour
+        label: 주식 체결 시간
+        unit: null
+        type: string
+      open:
+        field: stck_oprc
+        label: 주식 시가2
+        unit: 원
+        type: decimal
+      high:
+        field: stck_hgpr
+        label: 주식 최고가
+        unit: 원
+        type: decimal
+      low:
+        field: stck_lwpr
+        label: 주식 최저가
+        unit: 원
+        type: decimal
+      price:
+        field: stck_prpr
+        label: 주식 현재가
+        unit: 원
+        type: decimal
+      trade_volume:
+        field: cntg_vol
+        label: 체결 거래량
+        unit: 주
+        type: decimal
+    default_fields:
+    - price
+    - trade_volume
+    outputs:
+      date:
+        path: output2.stck_bsop_date
+        type: string
+        unit: null
+      time:
+        path: output2.stck_cntg_hour
+        type: string
+        unit: null
+      open:
+        path: output2.stck_oprc
+        type: decimal
+        unit: 원
+      high:
+        path: output2.stck_hgpr
+        type: decimal
+        unit: 원
+      low:
+        path: output2.stck_lwpr
+        type: decimal
+        unit: 원
+      price:
+        path: output2.stck_prpr
+        type: decimal
+        unit: 원
+      trade_volume:
+        path: output2.cntg_vol
+        type: decimal
+        unit: 주
+  kis.investor_trade_by_stock_daily:
+    name: 종목별 투자자매매동향(일별)
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily
+    tr_id: FHPTJ04160001
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      - etf
+      price_kind:
+      - investor
+      data_kind:
+      - history
+      series:
+      - day
+      trade_session:
+      - regular
+      provides:
+      - investor_flow
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+      FID_INPUT_DATE_1:
+        required: true
+        from: history.end_date
+      FID_ORG_ADJ_PRC:
+        required: true
+        const: ''
+      FID_ETC_CLS_CODE:
+        required: true
+        const: '1'
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: history_rows
+    history:
+      data_type: investor
+      group: output2
+      date_field: stck_bsop_date
+      time_field: null
+      scope: dated
+      pagination: header
+      page_limit: null
+      priority: 10
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/investor_trade_by_stock_daily/investor_trade_by_stock_daily.py
+    columns:
+      foreign_net_buy_volume:
+        field: frgn_ntby_qty
+        label: 외국인 순매수 수량
+        unit: 주
+        type: decimal
+      foreign_net_buy_amount:
+        field: frgn_ntby_tr_pbmn
+        label: 외국인 순매수 거래 대금
+        unit: 백만원
+        type: decimal
+      institution_net_buy_volume:
+        field: orgn_ntby_qty
+        label: 기관계 순매수 수량
+        unit: 주
+        type: decimal
+      institution_net_buy_amount:
+        field: orgn_ntby_tr_pbmn
+        label: 기관계 순매수 거래 대금
+        unit: 백만원
+        type: decimal
+      individual_net_buy_volume:
+        field: prsn_ntby_qty
+        label: 개인 순매수 수량
+        unit: 주
+        type: decimal
+      individual_net_buy_amount:
+        field: prsn_ntby_tr_pbmn
+        label: 개인 순매수 거래 대금
+        unit: 백만원
+        type: decimal
+    default_fields:
+    - foreign_net_buy_volume
+    - foreign_net_buy_amount
+    - institution_net_buy_volume
+    - institution_net_buy_amount
+    - individual_net_buy_volume
+    - individual_net_buy_amount
+    outputs:
+      foreign_net_buy_volume:
+        path: output2.frgn_ntby_qty
+        type: decimal
+        unit: 주
+      foreign_net_buy_amount:
+        path: output2.frgn_ntby_tr_pbmn
+        type: decimal
+        unit: 백만원
+      institution_net_buy_volume:
+        path: output2.orgn_ntby_qty
+        type: decimal
+        unit: 주
+      institution_net_buy_amount:
+        path: output2.orgn_ntby_tr_pbmn
+        type: decimal
+        unit: 백만원
+      individual_net_buy_volume:
+        path: output2.prsn_ntby_qty
+        type: decimal
+        unit: 주
+      individual_net_buy_amount:
+        path: output2.prsn_ntby_tr_pbmn
+        type: decimal
+        unit: 백만원
+  kis.program_trade_by_stock_daily:
+    name: 종목별 프로그램매매추이(일별)
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/program-trade-by-stock-daily
+    tr_id: FHPPG04650201
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      - etf
+      price_kind:
+      - program
+      data_kind:
+      - history
+      series:
+      - day
+      trade_session:
+      - regular
+      provides:
+      - program_flow
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+      FID_INPUT_DATE_1:
+        required: true
+        from: history.end_date
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: history_rows
+    history:
+      data_type: program
+      group: output
+      date_field: stck_bsop_date
+      time_field: null
+      scope: dated
+      pagination: single
+      page_limit: null
+      priority: 10
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/program_trade_by_stock_daily/program_trade_by_stock_daily.py
+    columns:
+      net_buy_volume:
+        field: whol_smtn_ntby_qty
+        label: 전체 합계 순매수 수량
+        unit: 주
+        type: decimal
+      net_buy_amount:
+        field: whol_smtn_ntby_tr_pbmn
+        label: 전체 합계 순매수 거래 대금
+        unit: null
+        type: decimal
+    default_fields:
+    - net_buy_volume
+    - net_buy_amount
+    outputs:
+      net_buy_volume:
+        path: output.whol_smtn_ntby_qty
+        type: decimal
+        unit: 주
+      net_buy_amount:
+        path: output.whol_smtn_ntby_tr_pbmn
+        type: decimal
+        unit: null
+  kis.program_trade_by_stock:
+    name: 종목별 프로그램매매추이(체결)
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/program-trade-by-stock
+    tr_id: FHPPG04650101
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      - etf
+      price_kind:
+      - program
+      data_kind:
+      - history
+      series:
+      - time
+      trade_session:
+      - regular
+      provides:
+      - program_flow
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: history_rows
+    history:
+      data_type: program
+      group: output
+      date_field: null
+      time_field: bsop_hour
+      scope: latest
+      pagination: single
+      page_limit: null
+      priority: 10
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/program_trade_by_stock/program_trade_by_stock.py
+    columns:
+      net_buy_volume:
+        field: whol_smtn_ntby_qty
+        label: 전체 합계 순매수 수량
+        unit: 주
+        type: decimal
+      net_buy_amount:
+        field: whol_smtn_ntby_tr_pbmn
+        label: 전체 합계 순매수 거래 대금
+        unit: null
+        type: decimal
+    default_fields:
+    - net_buy_volume
+    - net_buy_amount
+    outputs:
+      net_buy_volume:
+        path: output.whol_smtn_ntby_qty
+        type: decimal
+        unit: 주
+      net_buy_amount:
+        path: output.whol_smtn_ntby_tr_pbmn
+        type: decimal
+        unit: null
+  kis.frgnmem_pchs_trend:
+    name: 종목별 외국계 순매수추이
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/frgnmem-pchs-trend
+    tr_id: FHKST644400C0
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      price_kind:
+      - foreign_broker
+      data_kind:
+      - history
+      series:
+      - time
+      trade_session:
+      - regular
+      provides:
+      - foreign_broker_flow
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+      FID_INPUT_ISCD_2:
+        required: true
+        const: '99999'
+    venues:
+      KRX: J
+    output: history_rows
+    history:
+      data_type: foreign_broker
+      group: output
+      date_field: null
+      time_field: bsop_hour
+      scope: latest
+      pagination: single
+      page_limit: null
+      priority: 10
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/frgnmem_pchs_trend/frgnmem_pchs_trend.py
+    columns:
+      sell_volume:
+        field: frgn_seln_vol
+        label: 외국인매도거래량
+        unit: 주
+        type: decimal
+      buy_volume:
+        field: frgn_shnu_vol
+        label: 외국인매수2거래량
+        unit: 주
+        type: decimal
+      net_buy_volume:
+        field: glob_ntby_qty
+        label: 외국계순매수수량
+        unit: 주
+        type: decimal
+    default_fields:
+    - buy_volume
+    - sell_volume
+    - net_buy_volume
+    outputs:
+      sell_volume:
+        path: output.frgn_seln_vol
+        type: decimal
+        unit: 주
+      buy_volume:
+        path: output.frgn_shnu_vol
+        type: decimal
+        unit: 주
+      net_buy_volume:
+        path: output.glob_ntby_qty
+        type: decimal
+        unit: 주
+  kis.nav_comparison_time_trend:
+    name: NAV 비교추이(분)
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/etfetn/v1/quotations/nav-comparison-time-trend
+    tr_id: FHPST02440100
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - etf
+      price_kind:
+      - nav
+      data_kind:
+      - history
+      series:
+      - minute
+      - hour
+      trade_session:
+      - regular
+      provides:
+      - nav
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+      FID_HOUR_CLS_CODE:
+        required: true
+        from: history.interval_seconds
+    venues:
+      KRX: E
+    output: history_rows
+    history:
+      data_type: nav
+      group: output
+      date_field: null
+      time_field: bsop_hour
+      scope: latest
+      pagination: single
+      page_limit: 30
+      priority: 10
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/etfetn/nav_comparison_time_trend/nav_comparison_time_trend.py
+    columns:
+      nav:
+        field: nav
+        label: NAV
+        unit: 원
+        type: decimal
+      price:
+        field: stck_prpr
+        label: 주식 현재가
+        unit: 원
+        type: decimal
+      premium_rate:
+        field: dprt
+        label: 괴리율
+        unit: '%'
+        type: decimal
+    default_fields:
+    - nav
+    - price
+    - premium_rate
+    outputs:
+      nav:
+        path: output.nav
+        type: decimal
+        unit: 원
+      price:
+        path: output.stck_prpr
+        type: decimal
+        unit: 원
+      premium_rate:
+        path: output.dprt
+        type: decimal
+        unit: '%'
+  kis.nav_comparison_daily_trend:
+    name: NAV 비교추이(일)
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/etfetn/v1/quotations/nav-comparison-daily-trend
+    tr_id: FHPST02440200
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - etf
+      price_kind:
+      - nav
+      data_kind:
+      - history
+      series:
+      - day
+      trade_session:
+      - regular
+      provides:
+      - nav
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+      FID_INPUT_DATE_1:
+        required: true
+        from: history.start_date
+      FID_INPUT_DATE_2:
+        required: true
+        from: history.end_date
+    venues:
+      KRX: J
+    output: history_rows
+    history:
+      data_type: nav
+      group: output
+      date_field: stck_bsop_date
+      time_field: null
+      scope: dated
+      pagination: date_backward
+      page_limit: 100
+      priority: 10
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/etfetn/nav_comparison_daily_trend/nav_comparison_daily_trend.py
+    columns:
+      nav:
+        field: nav
+        label: NAV
+        unit: 원
+        type: decimal
+      price:
+        field: stck_clpr
+        label: 주식 종가
+        unit: 원
+        type: decimal
+      premium_rate:
+        field: dprt
+        label: 괴리율
+        unit: '%'
+        type: decimal
+    default_fields:
+    - nav
+    - price
+    - premium_rate
+    outputs:
+      nav:
+        path: output.nav
+        type: decimal
+        unit: 원
+      price:
+        path: output.stck_clpr
+        type: decimal
+        unit: 원
+      premium_rate:
+        path: output.dprt
+        type: decimal
+        unit: '%'
+  kis.daily_credit_balance:
+    name: 국내주식 신용잔고 일별추이
+    provider: KIS
+    agent: market
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/daily-credit-balance
+    tr_id: FHPST04760000
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      price_kind:
+      - credit
+      data_kind:
+      - history
+      series:
+      - day
+      trade_session:
+      - regular
+      provides:
+      - credit_balance
+      time:
+      - period
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: history.venue
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+      FID_COND_SCR_DIV_CODE:
+        required: true
+        const: '20476'
+      FID_INPUT_DATE_1:
+        required: true
+        from: history.end_date
+    venues:
+      KRX: J
+    output: history_rows
+    history:
+      data_type: credit
+      group: output
+      date_field: stlm_date
+      time_field: null
+      scope: dated
+      pagination: header
+      page_limit: null
+      priority: 10
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/daily_credit_balance/daily_credit_balance.py
+    columns:
+      loan_balance_volume:
+        field: whol_loan_rmnd_stcn
+        label: 전체 융자 잔고 주수
+        unit: 주
+        type: decimal
+      stock_loan_balance_volume:
+        field: whol_stln_rmnd_stcn
+        label: 전체 대주 잔고 주수
+        unit: 주
+        type: decimal
+      loan_balance_rate:
+        field: whol_loan_rmnd_rate
+        label: 전체 융자 잔고 비율
+        unit: '%'
+        type: decimal
+    default_fields:
+    - loan_balance_volume
+    - stock_loan_balance_volume
+    - loan_balance_rate
+    outputs:
+      loan_balance_volume:
+        path: output.whol_loan_rmnd_stcn
+        type: decimal
+        unit: 주
+      stock_loan_balance_volume:
+        path: output.whol_stln_rmnd_stcn
+        type: decimal
+        unit: 주
+      loan_balance_rate:
+        path: output.whol_loan_rmnd_rate
+        type: decimal
+        unit: '%'
