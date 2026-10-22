@@ -24,3 +24,11 @@ data:
 
     GRANT USAGE ON SCHEMA public TO agent_app;
     GRANT SELECT, INSERT, UPDATE ON agent_financial_cache TO agent_app;
+
+    -- report_reader: 보고서 Agent(세호님)가 Method B(DB 직접 조회)로 쓰는 읽기 전용 롤.
+    -- agent_app(읽기+쓰기)을 공유하지 않고 SELECT만 준다.
+    DROP ROLE IF EXISTS report_reader;
+    CREATE ROLE report_reader WITH LOGIN PASSWORD :'report_reader_password';
+
+    GRANT USAGE ON SCHEMA public TO report_reader;
+    GRANT SELECT ON agent_financial_cache TO report_reader;

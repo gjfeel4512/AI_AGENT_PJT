@@ -2,16 +2,22 @@
 #
 #   MASTER=$(aws secretsmanager get-secret-value --secret-id financeagent-dev-vector-db-credentials --query SecretString --output text)
 #   APP=$(aws secretsmanager get-secret-value --secret-id financeagent-dev-vector-db-agent-app-credentials --query SecretString --output text)
+#   READER=$(aws secretsmanager get-secret-value --secret-id financeagent-dev-vector-db-report-reader-credentials --query SecretString --output text)
 #   kubectl create secret generic vector-db-bootstrap-creds \
 #     --from-literal=host="$(echo "$MASTER" | jq -r .host)" \
 #     --from-literal=port="$(echo "$MASTER" | jq -r .port)" \
 #     --from-literal=dbname="$(echo "$MASTER" | jq -r .dbname)" \
 #     --from-literal=master_user="$(echo "$MASTER" | jq -r .username)" \
 #     --from-literal=master_password="$(echo "$MASTER" | jq -r .password)" \
-#     --from-literal=app_password="$(echo "$APP" | jq -r .password)"
+#     --from-literal=app_password="$(echo "$APP" | jq -r .password)" \
+#     --from-literal=report_reader_password="$(echo "$READER" | jq -r .password)"
 #   kubectl apply -f bootstrap-agent-db-configmap.yaml -f bootstrap-agent-db-job.yaml
 #   kubectl logs job/bootstrap-agent-db   # 확인 후
 #   kubectl delete job bootstrap-agent-db secret/vector-db-bootstrap-creds  # 정리 (롤/테이블은 DB에 남음)
+#
+# report_reader 비밀번호(세호님께 전달할 FINANCE_TEAM_DATABASE_URL 구성용)는 그 뒤에
+#   echo "$READER" | jq -r .password
+# 로 다시 뽑으면 된다. Secret 자체는 정리 후에도 Secrets Manager에 남아있어 재조회 가능.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -29,7 +35,8 @@ spec:
           args:
             - |
               PGPASSWORD="$MASTER_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$MASTER_USER" -d "$DB_NAME" \
-                -v app_password="$APP_PASSWORD" -f /sql/bootstrap.sql
+                -v app_password="$APP_PASSWORD" -v report_reader_password="$REPORT_READER_PASSWORD" \
+                -f /sql/bootstrap.sql
           env:
             - name: DB_HOST
               valueFrom: { secretKeyRef: { name: vector-db-bootstrap-creds, key: host } }
@@ -43,6 +50,8 @@ spec:
               valueFrom: { secretKeyRef: { name: vector-db-bootstrap-creds, key: master_password } }
             - name: APP_PASSWORD
               valueFrom: { secretKeyRef: { name: vector-db-bootstrap-creds, key: app_password } }
+            - name: REPORT_READER_PASSWORD
+              valueFrom: { secretKeyRef: { name: vector-db-bootstrap-creds, key: report_reader_password } }
           volumeMounts:
             - name: sql
               mountPath: /sql
