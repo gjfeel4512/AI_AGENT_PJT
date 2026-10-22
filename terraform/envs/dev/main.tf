@@ -66,6 +66,8 @@ module "cicd" {
   environment  = var.environment
 
   github_repo        = var.github_repo
+  github_owner_id    = var.github_owner_id
+  github_repo_id     = var.github_repo_id
   ecr_repository_arn = module.agent_service.ecr_repository_arn
 }
 

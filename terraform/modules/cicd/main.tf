@@ -16,7 +16,10 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 locals {
-  name = "${var.project_name}-${var.environment}"
+  name                = "${var.project_name}-${var.environment}"
+  github_repo_parts   = split("/", var.github_repo) # ["owner", "repo"]
+  github_repo_owner   = local.github_repo_parts[0]
+  github_repo_name    = local.github_repo_parts[1]
 }
 
 # main 브랜치 push에서만 이 역할을 맡을 수 있다(다른 브랜치/PR/다른 리포는 거부됨).
@@ -31,7 +34,9 @@ resource "aws_iam_role" "github_actions" {
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
         StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com" }
-        StringLike   = { "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:ref:refs/heads/main" }
+        # 2026-07-15 이후 생성된 리포는 sub 클레임에 불변 ID가 붙은 새 형식을 쓴다
+        # (repo:OWNER/REPO:... 가 아니라 repo:OWNER@OWNER_ID/REPO@REPO_ID:...).
+        StringLike = { "token.actions.githubusercontent.com:sub" = "repo:${local.github_repo_owner}@${var.github_owner_id}/${local.github_repo_name}@${var.github_repo_id}:ref:refs/heads/main" }
       }
     }]
   })
