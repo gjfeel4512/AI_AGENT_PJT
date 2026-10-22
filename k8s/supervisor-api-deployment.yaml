@@ -27,8 +27,7 @@ spec:
             - name: BEDROCK_MODEL_ID
               value: us.anthropic.claude-haiku-5-5
             - name: KIS_CREDENTIALS_SECRET_ARN
-              # terraform output kis_credentials_secret_arn 값으로 교체할 것 (apply 후 확인)
-              value: REPLACE_WITH_TERRAFORM_OUTPUT
+              value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-kis-credentials-w4NO1C
             # agent-api가 같은 클러스터 안에 떠있을 때의 ClusterIP DNS. 이 브랜치는 agent-api가
             # 8000번 포트(main 브랜치는 8010 - 머지 시 같이 맞출 것).
             - name: FINANCE_TEAM_AGENT_URL
