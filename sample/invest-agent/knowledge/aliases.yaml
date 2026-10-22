@@ -1,57 +1,70 @@
-# ─────────────────────────────────────────────────────────────
-# aliases.yaml : 고객이 쓰는 단어  →  vocabulary 의 (축: 값)
-#   - "외인", "외국인" 처럼 표현이 달라도 같은 분류값으로 모은다
-#   - 하나의 단어가 여러 축을 동시에 채울 수 있다 (예: "순매수")
-#   - 도메인 담당자가 계속 추가하는 파일. 코드 수정 없이 반영된다
-# ─────────────────────────────────────────────────────────────
+# KIS 고객 표현 → 공통 분류값. Python 치환이 아니라 LLM 해석 참고 자료로 제공한다.
+# investor_type=투자자, provides=정보 종류, measure=측정 방식, time=시간 형태, action=행동.
 version: 0.1.0
-
 terms:
-  # 투자자 구분
-  외국인:   { investor_type: foreign, provides: investor_flow }
-  외인:     { investor_type: foreign, provides: investor_flow }
-  외국계:   { investor_type: foreign, provides: investor_flow }
-  기관:     { investor_type: institution, provides: investor_flow }
-  개인:     { investor_type: individual, provides: investor_flow }
-  개미:     { investor_type: individual, provides: investor_flow }
-
-  # 측정
-  순매수:   { measure: net_buy }
-  사고:     { measure: net_buy }       # "얼마나 사고 있지?"
-  사들:     { measure: net_buy }       # "사들였어?"
-  팔고:     { measure: sell }
-  매도:     { measure: sell }
-  얼마나:   { measure: amount }
-
-  # 시장 (값은 vocabulary.markets 의 키)
-  코스피:   { target: market, market: KOSPI }
-  KOSPI:    { target: market, market: KOSPI }
-  유가증권: { target: market, market: KOSPI }
-  코스닥:   { target: market, market: KOSDAQ }
-  KOSDAQ:   { target: market, market: KOSDAQ }
-
-  # 정보
-  주가:     { provides: price }
-  현재가:   { provides: price, time: realtime }
-  시세:     { provides: price }
-  재무제표: { provides: financials, target: company }
-  매출:     { provides: financials, target: company }
-  이익률:   { provides: financials, target: company }
-  영업이익: { provides: financials, target: company }
-  부채비율: { provides: financials, target: company }
-
-  # 리포트 (보고서 Agent)
-  전망:     { provides: report }
-  리포트:   { provides: report }
-  보고서:   { provides: report }
-
-  # 시간
-  오늘:     { time: realtime }
-  지금:     { time: realtime }
-  일별:     { time: daily }
-  최근:     { time: period }
-  작년:     { time: period }
-
-  # 행동 (주문 표현은 잡아내서 plan_rules 로 막는다)
-  사줘:     { action: order }
-  팔아줘:   { action: order }
+  외국인:
+    investor_type: foreign
+    provides: investor_flow
+  외인:
+    investor_type: foreign
+    provides: investor_flow
+  외국계:
+    investor_type: foreign
+    provides: investor_flow
+  기관:
+    investor_type: institution
+    provides: investor_flow
+  개인:
+    investor_type: individual
+    provides: investor_flow
+  개미:
+    investor_type: individual
+    provides: investor_flow
+  순매수:
+    measure: net_buy
+  사고:
+    measure: net_buy
+  사들:
+    measure: net_buy
+  팔고:
+    measure: sell
+  매도:
+    measure: sell
+  얼마나:
+    measure: amount
+  코스피:
+    target: market
+    market: KOSPI
+  KOSPI:
+    target: market
+    market: KOSPI
+  유가증권:
+    target: market
+    market: KOSPI
+  코스닥:
+    target: market
+    market: KOSDAQ
+  KOSDAQ:
+    target: market
+    market: KOSDAQ
+  주가:
+    provides: price
+  현재가:
+    provides: price
+    time: realtime
+  시세:
+    provides: price
+  오늘:
+    time: realtime
+  지금:
+    time: realtime
+  일별:
+    time: daily
+  최근:
+    time: period
+  작년:
+    time: period
+  사줘:
+    action: order
+  팔아줘:
+    action: order

@@ -1,0 +1,44 @@
+# 예시 질문: "SK하이닉스 사줘" → action=order → block_order 적용 → refuse 안내.
+# 이 YAML의 규칙 실행기는 현재 없다. planner.py의 validate_plan()은 별도로 작성한 검사를 수행한다.
+# id=규칙 식별자, desc=설명, when=적용 조건, require=통과 조건, message=실패 시 안내 문구.
+# when: {}는 조건 없이 적용한다는 뜻. has_slot은 intent에 해당 값이 채워졌는지 확인한다.
+# never는 항상 실패시키는 조건이다. 주문 규칙에서 사용해 주문 요청을 거절한다.
+# on_failure: refuse=거절, ask_user=추가 질문, replan=계획 재작성.
+# llm_demo.py는 계획의 refusal/clarifications를 출력하고 workflow.py는 전체 담당 실행을 보류한다.
+# api_tags_cover_intent 검사는 미구현이다. LangGraph 분기와 engine/checks.py도 이 샘플에는 없다.
+
+# ─────────────────────────────────────────────────────────────
+# plan_rules.yaml : API를 부르기 "전"에 검사하는 규칙 (validate_plan 노드)
+#   when       : 언제 이 규칙을 적용하는지 (질문 분해 결과 기준)
+#   require    : 만족해야 하는 조건의 이름 (현재 YAML 규칙 실행기는 없음)
+#   on_failure : 실패 시 행동 이름 (향후 LangGraph 분기로 연결할 설정)
+# ─────────────────────────────────────────────────────────────
+version: 0.1.0
+
+rules:
+  - id: block_order
+    desc: 주문 의도는 이번 범위에서 실행하지 않는다
+    when: { action: order }
+    require: [never]
+    on_failure: refuse
+    message: 주문은 지원하지 않습니다. 조회만 가능합니다.
+
+  - id: market_needs_market_code
+    desc: 시장 대상 질문은 시장(KOSPI/KOSDAQ)이 정해져야 한다
+    when: { target: market }
+    require: [has_slot: market]
+    on_failure: ask_user
+    message: 어느 시장을 볼까요? (코스피 / 코스닥)
+
+  - id: stock_needs_code
+    desc: 종목 대상 질문은 종목코드가 마스터에서 확정돼야 한다
+    when: { target: stock }
+    require: [has_slot: stock_code]
+    on_failure: ask_user
+    message: 어떤 종목인지 알려 주세요.
+
+  - id: tags_must_match
+    desc: 선택한 API의 태그가 질문 분해 결과와 모두 맞아야 한다
+    when: {}
+    require: [api_tags_cover_intent]
+    on_failure: replan

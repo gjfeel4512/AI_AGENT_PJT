@@ -1,0 +1,52 @@
+# KIS 표준 결과 형식. fields=필드 정의, type=자료형, required=필수 여부, unit=단위.
+# mapping은 표준 필드 → 원본 응답 필드. 실제 변환 실행기는 미구현이다.
+# kis_planner가 후처리에서 사용한 필드 이름을 검사할 때 이 명세를 참조한다.
+version: 0.1.0
+contracts:
+  investor_flow:
+    desc: 투자자별 매매 동향 1건
+    fields:
+      market_or_code:
+        type: str
+        required: true
+      date:
+        type: date
+        required: true
+      investor_type:
+        type: enum
+        values_from: vocabulary.axes.investor_type
+        required: true
+      net_buy_amount:
+        type: int
+        unit: 백만원
+        required: true
+      net_buy_volume:
+        type: int
+        unit: 주
+    mapping:
+      kis.investor_daily_by_market:
+        date: TODO
+        net_buy_amount:
+          foreign: TODO
+          institution: TODO
+          individual: TODO
+  index_quote:
+    desc: 업종 현재지수 (지수는 주가 원 단위와 구분)
+    fields:
+      sector_code: { type: str, required: true }
+      index_value: { type: float, unit: 포인트, required: true }
+    # 실제 응답 변환기는 아직 미구현. 원본 필드 매핑은 추측하지 않는다.
+
+  single_quote:
+    desc: 단일 종목 시세 표준 출력. 실제 API별 필드/그룹은 quote_apis.yaml 참조
+    fields:
+      price: {type: decimal, unit: 원}
+      open: {type: decimal, unit: 원}
+      high: {type: decimal, unit: 원}
+      low: {type: decimal, unit: 원}
+      expected_price: {type: decimal, unit: 원}
+      volume: {type: decimal, unit: 주}
+      change: {type: decimal, unit: 원}
+      change_rate: {type: decimal, unit: '%'}
+      orderbook: {type: object}
+      member_flow: {type: list}

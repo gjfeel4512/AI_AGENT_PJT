@@ -1,0 +1,70 @@
+# KIS 고객 표현 → 공통 분류값. Python 치환이 아니라 LLM 해석 참고 자료로 제공한다.
+# investor_type=투자자, provides=정보 종류, measure=측정 방식, time=시간 형태, action=행동.
+version: 0.1.0
+terms:
+  외국인:
+    investor_type: foreign
+    provides: investor_flow
+  외인:
+    investor_type: foreign
+    provides: investor_flow
+  외국계:
+    investor_type: foreign
+    provides: investor_flow
+  기관:
+    investor_type: institution
+    provides: investor_flow
+  개인:
+    investor_type: individual
+    provides: investor_flow
+  개미:
+    investor_type: individual
+    provides: investor_flow
+  순매수:
+    measure: net_buy
+  사고:
+    measure: net_buy
+  사들:
+    measure: net_buy
+  팔고:
+    measure: sell
+  매도:
+    measure: sell
+  얼마나:
+    measure: amount
+  코스피:
+    target: market
+    market: KOSPI
+  KOSPI:
+    target: market
+    market: KOSPI
+  유가증권:
+    target: market
+    market: KOSPI
+  코스닥:
+    target: market
+    market: KOSDAQ
+  KOSDAQ:
+    target: market
+    market: KOSDAQ
+  주가:
+    provides: price
+  현재가:
+    provides: price
+    time: realtime
+  시세:
+    provides: price
+  오늘:
+    time: realtime
+  지금:
+    time: realtime
+  일별:
+    time: daily
+  최근:
+    time: period
+  작년:
+    time: period
+  사줘:
+    action: order
+  팔아줘:
+    action: order

@@ -1,0 +1,450 @@
+# KIS 공식 명세에서 확인한 단일 종목 spot API. inputs.required는 필수 입력 여부다.
+version: 0.1.0
+apis:
+  kis.inquire_price:
+    name: 주식현재가 시세
+    agent: market
+    provider: KIS
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/inquire-price
+    tr_id: FHKST01010100
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      price_kind:
+      - current
+      data_kind:
+      - spot
+      series:
+      - time
+      trade_session:
+      - regular
+      provides:
+      - price
+      time:
+      - realtime
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: quote.venue_code
+        allowed:
+        - J
+        - NX
+        - UN
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: single_quote
+    outputs:
+      price:
+        path: output.stck_prpr
+        type: decimal
+        unit: 원
+        positive: true
+      open:
+        path: output.stck_oprc
+        type: decimal
+        unit: 원
+        positive: true
+      high:
+        path: output.stck_hgpr
+        type: decimal
+        unit: 원
+        positive: true
+      low:
+        path: output.stck_lwpr
+        type: decimal
+        unit: 원
+        positive: true
+      volume:
+        path: output.acml_vol
+        type: decimal
+        unit: 주
+      change:
+        path: output.prdy_vrss
+        sign_path: output.prdy_vrss_sign
+        type: decimal
+        unit: 원
+      change_rate:
+        path: output.prdy_ctrt
+        sign_path: output.prdy_vrss_sign
+        type: decimal
+        unit: '%'
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/inquire_price/inquire_price.py
+    screen: '0101'
+    priority: 10
+  kis.inquire_asking_price_exp_ccn:
+    name: 주식현재가 호가/예상체결
+    agent: market
+    provider: KIS
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/inquire-asking-price-exp-ccn
+    tr_id: FHKST01010200
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      price_kind:
+      - orderbook
+      - expected
+      data_kind:
+      - spot
+      series:
+      - time
+      trade_session:
+      - regular
+      - expected
+      provides:
+      - orderbook
+      - expected_price
+      time:
+      - realtime
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: quote.venue_code
+        allowed:
+        - J
+        - NX
+        - UN
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: single_quote
+    outputs:
+      orderbook:
+        type: orderbook
+        group: output1
+        ask_prices:
+        - askp1
+        - askp2
+        - askp3
+        - askp4
+        - askp5
+        - askp6
+        - askp7
+        - askp8
+        - askp9
+        - askp10
+        bid_prices:
+        - bidp1
+        - bidp2
+        - bidp3
+        - bidp4
+        - bidp5
+        - bidp6
+        - bidp7
+        - bidp8
+        - bidp9
+        - bidp10
+        ask_sizes:
+        - askp_rsqn1
+        - askp_rsqn2
+        - askp_rsqn3
+        - askp_rsqn4
+        - askp_rsqn5
+        - askp_rsqn6
+        - askp_rsqn7
+        - askp_rsqn8
+        - askp_rsqn9
+        - askp_rsqn10
+        bid_sizes:
+        - bidp_rsqn1
+        - bidp_rsqn2
+        - bidp_rsqn3
+        - bidp_rsqn4
+        - bidp_rsqn5
+        - bidp_rsqn6
+        - bidp_rsqn7
+        - bidp_rsqn8
+        - bidp_rsqn9
+        - bidp_rsqn10
+        unit: 원/주
+      price:
+        path: output2.stck_prpr
+        type: decimal
+        unit: 원
+        positive: true
+      open:
+        path: output2.stck_oprc
+        type: decimal
+        unit: 원
+        positive: true
+      high:
+        path: output2.stck_hgpr
+        type: decimal
+        unit: 원
+        positive: true
+      low:
+        path: output2.stck_lwpr
+        type: decimal
+        unit: 원
+        positive: true
+      expected_price:
+        path: output2.antc_cnpr
+        type: decimal
+        unit: 원
+        positive: true
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/inquire_asking_price_exp_ccn/inquire_asking_price_exp_ccn.py
+    screen: '0101'
+    priority: 10
+  kis.inquire_member:
+    name: 주식현재가 회원사
+    agent: market
+    provider: KIS
+    method: GET
+    path: /uapi/domestic-stock/v1/quotations/inquire-member
+    tr_id: FHKST01010600
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - stock
+      price_kind:
+      - member
+      data_kind:
+      - spot
+      series:
+      - time
+      trade_session:
+      - regular
+      provides:
+      - member_flow
+      time:
+      - realtime
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: quote.venue_code
+        allowed:
+        - J
+        - NX
+        - UN
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: single_quote
+    outputs:
+      member_flow:
+        type: member_table
+        group: output
+        depth: 5
+        sell_name: seln_mbcr_name{n}
+        buy_name: shnu_mbcr_name{n}
+        sell_volume: total_seln_qty{n}
+        buy_volume: total_shnu_qty{n}
+        unit: 주
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/inquire_member/inquire_member.py
+    screen: '0101'
+    priority: 10
+  kis.etf_inquire_price:
+    name: ETF/ETN 현재가
+    agent: market
+    provider: KIS
+    method: GET
+    path: /uapi/etfetn/v1/quotations/inquire-price
+    tr_id: FHPST02400000
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - etf
+      price_kind:
+      - current
+      data_kind:
+      - spot
+      series:
+      - time
+      trade_session:
+      - regular
+      provides:
+      - price
+      time:
+      - realtime
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: quote.venue_code
+        allowed:
+        - J
+        - NX
+        - UN
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+    venues:
+      KRX: J
+      NXT: NX
+      INTEGRATED: UN
+    output: single_quote
+    outputs:
+      price:
+        path: output.stck_prpr
+        type: decimal
+        unit: 원
+        positive: true
+      open:
+        path: output.stck_oprc
+        type: decimal
+        unit: 원
+        positive: true
+      high:
+        path: output.stck_hgpr
+        type: decimal
+        unit: 원
+        positive: true
+      low:
+        path: output.stck_lwpr
+        type: decimal
+        unit: 원
+        positive: true
+      volume:
+        path: output.acml_vol
+        type: decimal
+        unit: 주
+      change:
+        path: output.prdy_vrss
+        sign_path: output.prdy_vrss_sign
+        type: decimal
+        unit: 원
+      change_rate:
+        path: output.prdy_ctrt
+        sign_path: output.prdy_vrss_sign
+        type: decimal
+        unit: '%'
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/etfetn/inquire_price/inquire_price.py
+    screen: '0240'
+    priority: 10
+  kis.etf_inquire_asking_price:
+    name: ETF 현재가 호가
+    agent: market
+    provider: KIS
+    method: GET
+    path: /uapi/etfetn/v1/quotations/inquire-asking-price
+    tr_id: FHPST02400200
+    tags:
+      business:
+      - quote
+      target:
+      - stock
+      cardinality:
+      - single
+      product:
+      - etf
+      price_kind:
+      - orderbook
+      data_kind:
+      - spot
+      series:
+      - time
+      trade_session:
+      - regular
+      provides:
+      - orderbook
+      time:
+      - realtime
+      action:
+      - inquire
+    inputs:
+      FID_COND_MRKT_DIV_CODE:
+        required: true
+        from: quote.venue_code
+        allowed:
+        - J
+      FID_INPUT_ISCD:
+        required: true
+        from: master.stock_code
+    venues:
+      KRX: J
+    output: single_quote
+    outputs:
+      orderbook:
+        type: orderbook
+        group: output
+        ask_prices:
+        - askp1
+        - askp2
+        - askp3
+        - askp4
+        - askp5
+        - askp6
+        - askp7
+        - askp8
+        - askp9
+        - askp10
+        bid_prices:
+        - bidp1
+        - bidp2
+        - bidp3
+        - bidp4
+        - bidp5
+        - bidp6
+        - bidp7
+        - bidp8
+        - bidp9
+        - bidp10
+        ask_sizes:
+        - askp_rsqn1
+        - askp_rsqn2
+        - askp_rsqn3
+        - askp_rsqn4
+        - askp_rsqn5
+        - askp_rsqn6
+        - askp_rsqn7
+        - askp_rsqn8
+        - askp_rsqn9
+        - askp_rsqn10
+        bid_sizes:
+        - bidp_rsqn1
+        - bidp_rsqn2
+        - bidp_rsqn3
+        - bidp_rsqn4
+        - bidp_rsqn5
+        - bidp_rsqn6
+        - bidp_rsqn7
+        - bidp_rsqn8
+        - bidp_rsqn9
+        - bidp_rsqn10
+        unit: 원/주
+    source: https://apiportal.koreainvestment.com/apiservice-apiservice?/uapi/etfetn/v1/quotations/inquire-asking-price
+    screen: '0240'
+    priority: 10

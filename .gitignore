@@ -27,3 +27,17 @@ __pycache__/
 # Agent 로컬 캐시 / 테스트 캐시
 .cache/
 .pytest_cache/
+
+# 질문·LLM 프롬프트·응답을 포함하는 로컬 실행 추적
+sample/invest-agent/traces/
+
+# 새 투자 Agent: 질문 추적·매 실행 생성되는 마스터·토큰 제외
+sample/invest_agent_new/traces/
+sample/invest_agent_new/master/stock_code.csv
+sample/invest_agent_new/master/upjong.csv
+sample/invest_agent_new/master/calendar.csv
+sample/invest_agent_new/master/ready.json
+sample/invest_agent_new/master/.refresh-*/
+**/kis_token.json
+
+sample/invest_agent_new/master/stocks.csv
