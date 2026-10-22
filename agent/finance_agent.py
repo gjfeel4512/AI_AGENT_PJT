@@ -57,6 +57,9 @@ class AgentResult:
     sources: list[dict] = field(default_factory=list)
     turns: int = 0
     finished: bool = True
+    # 이번 질문까지 포함한 전체 메시지 기록 - CLI 대화형 모드가 다음 ask() 호출의 history로
+    # 그대로 넘겨서 대화를 이어간다. HTTP /ask는 아직 안 씀(요청마다 독립 질문으로 취급).
+    messages: list[dict] = field(default_factory=list)
 
 
 class FinancialAgent:
@@ -110,9 +113,11 @@ class FinancialAgent:
             self.dart = FinancialClient()
         return self.dart
 
-    def ask(self, question: str) -> AgentResult:
+    def ask(self, question: str, history: Optional[list[dict]] = None) -> AgentResult:
+        """history를 주면 이전 대화 뒤에 이어서 질문한다(CLI 대화형 모드용). 생략하면
+        매번 독립된 1회성 질문으로 처리한다(HTTP /ask의 기존 동작, 변경 없음)."""
         started_at = time.monotonic()
-        result = self._ask_inner(question, started_at)
+        result = self._ask_inner(question, started_at, history or [])
         self._log_summary(question, result, time.monotonic() - started_at)
         return result
 
@@ -131,16 +136,23 @@ class FinancialAgent:
             "tool_calls": [{"name": c["name"], "ok": c["ok"]} for c in result.tool_calls],
         }, ensure_ascii=False))
 
-    def _ask_inner(self, question: str, started_at: float) -> AgentResult:
+    def _ask_inner(self, question: str, started_at: float, history: list[dict]) -> AgentResult:
         llm, dart = self._get_llm(), self._get_dart()
         system = SYSTEM_PROMPT.format(today=date.today().isoformat())
-        messages: list[dict] = [{"role": "user", "content": question}]
+        messages: list[dict] = [*history, {"role": "user", "content": question}]
         result = AgentResult(answer="")
+        # result.messages와 messages는 같은 리스트 객체를 가리킨다 - 아래에서 append할 때마다
+        # result.messages도 자동으로 최신 상태가 되므로, 각 return 지점마다 따로 대입할 필요 없다.
+        result.messages = messages
 
         for turn in range(1, self.max_turns + 1):
             if time.monotonic() - started_at > self.max_seconds:
                 result.finished = False
                 result.answer = f"실행 시간이 {self.max_seconds:.0f}초를 넘어 답변을 끝내지 못했습니다. 질문을 더 구체적으로 나눠서 다시 물어봐 주세요."
+                # 실패한 시도를 history에 남기지 않는다 - 중간에 끊긴 tool_use/tool_result
+                # 턴이 끝(user 역할)에 남으면 다음 질문을 또 user로 붙일 때 Claude API가
+                # "assistant/user가 번갈아야 한다" 규칙을 어겨 에러가 난다.
+                result.messages = list(history)
                 return result
             result.turns = turn
             response = llm.messages.create(
@@ -149,6 +161,10 @@ class FinancialAgent:
             if response.stop_reason != "tool_use":
                 text = "".join(b.text for b in response.content if b.type == "text")
                 result.answer = _THINKING_TAG_RE.sub("", text).strip()
+                # history로 다음 질문에 이어줄 수 있도록, 최종 답변도 assistant 턴으로 남긴다
+                # (지금까지는 도구 호출 중간 턴만 쌓이고 마지막 답변은 안 남아서, 다음 ask() 때
+                # 모델이 "자기가 방금 뭐라고 답했는지" 모르는 상태로 이어지는 버그였다).
+                messages.append({"role": "assistant", "content": response.content})
                 return result
 
             messages.append({"role": "assistant", "content": response.content})
@@ -182,4 +198,5 @@ class FinancialAgent:
 
         result.finished = False
         result.answer = "도구 호출이 최대 횟수에 도달해 답변을 끝내지 못했습니다. 질문을 더 구체적으로 나눠서 다시 물어봐 주세요."
+        result.messages = list(history)  # 위 time-budget 분기와 같은 이유로 실패한 시도는 history에서 뺀다
         return result

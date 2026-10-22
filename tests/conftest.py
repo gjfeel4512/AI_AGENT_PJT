@@ -56,6 +56,12 @@ class FakeFinancialClient(FinancialClient):
             raise NoDataError(f"{bsns_year}년 사업보고서 재무 데이터가 없습니다.")
         return parse_key_accounts(make_rows(), bsns_year, fs_div)
 
+    def search_filings(self, corp_code, bgn_de, end_de, pblntf_ty=None, pblntf_detail_ty=None, page_count=100):
+        # 기본은 "정기보고서를 내는 평범한 회사"로 가정 - 감사보고서만 내는 회사 케이스는
+        # 별도 가짜 클라이언트(AuditReportOnlyClient)에서 빈 리스트로 뒤집는다.
+        self.calls.append(("search_filings", corp_code, pblntf_ty))
+        return ["사업보고서 (2024.12)"] if pblntf_ty == "A" else []
+
 
 @pytest.fixture
 def fake_client():

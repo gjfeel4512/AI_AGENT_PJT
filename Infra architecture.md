@@ -141,12 +141,47 @@ CloudWatch로 기본적인 인프라 지표(EKS 노드 상태, MSK 컨슈머 랙
 **완료 (추가)**
 - ~~Fargate 파드 로그를 CloudWatch로 영구 보존~~ — `k8s/fargate-logging.yaml`(aws-observability 네임스페이스 + aws-logging ConfigMap) + `fargate_pod_execution` role에 CloudWatch Logs 권한. 로그 그룹 `/financeagent-dev/fargate`에 실제로 쌓이는 것 확인함(2026-10-13).
 
-### EKS를 destroy했다가 다시 `terraform apply`로 올릴 때마다 해야 하는 것
-EKS를 세션 종료 시 `terraform destroy -target="module.eks"`로 내리는 게 제일 효과적인 비용 절감 레버다(RDS/ECR/네트워크는 안 건드림, ~10-15분 소요 재생성). RDS는 7일 이내면 `aws rds stop-db-instance`로도 stop 가능. **단, EKS를 다시 올리면 클러스터 안에 있던 건(Terraform이 관리 안 하는 것) 전부 사라지므로 매번 다시 해줘야 한다:**
-1. `aws eks update-kubeconfig --region us-west-1 --name financeagent-dev-eks` (kubectl이 새 클러스터를 보게)
-2. `kubectl apply -f k8s/agent-namespace.yaml -f k8s/agent-serviceaccount.yaml` (네임스페이스/IRSA ServiceAccount)
-3. `kubectl apply -f k8s/fargate-logging.yaml` (CloudWatch 로깅)
-4. `kubectl delete pod -n kube-system -l k8s-app=kube-dns` (CoreDNS 재시작 필요 — Fargate 프로필이 클러스터 생성과 거의 동시에 만들어져서, 최초 CoreDNS 파드가 그 프로필을 못 타고 Pending으로 멈추는 게 매번 재현됨. 재시작하면 정상 스케줄됨)
+### EKS를 destroy했다가 다시 올릴 때마다 해야 하는 것 (2026-10-19 끝→10-20 복구로 검증한 전체 순서)
+EKS를 세션 종료 시 `terraform destroy -target=module.eks -target=aws_security_group_rule.agent_api_from_alb`로 내리는 게 제일 효과적인 비용 절감 레버다(RDS/ECR/네트워크/alb-controller IRSA·SG는 안 건드림, ~10-15분 소요 재생성). ALB는 EKS보다 먼저 `kubectl delete ingress agent-api -n agent`로 지워서 컨트롤러가 깨끗하게 지우게 할 것 — 클러스터를 먼저 지우면 ALB가 고아로 남아 계속 과금될 수 있음. RDS는 7일 이내면 `aws rds stop-db-instance`로도 stop 가능.
+
+**복구 순서(순서 중요, 저장소 루트에서 실행 — PowerShell/bash 둘 다 되는 한 줄짜리 명령으로 씀):**
+
+> 처음에 bash식 `cd ... && ...`/`\` 줄바꿈으로 썼다가 PowerShell에서 디렉터리가 안 돌아오는 문제와
+> 파서 에러가 났음(2026-10-20) — terraform은 `-chdir`로 디렉터리 자체를 안 옮기게, helm은 한 줄로 바꿔서 고침.
+
+```bash
+# 0. RDS 재시작 (stop 상태였다면)
+aws rds start-db-instance --db-instance-identifier financeagent-dev-vector-db
+
+# 1. EKS 재생성 (저장소 루트 유지한 채로 - cd 안 씀)
+terraform -chdir=terraform/envs/dev apply
+
+# 2. kubeconfig 갱신 — 재생성마다 필수. 새 클러스터는 endpoint 자체가 바뀌어서, 이전 kubeconfig로는
+#    "no such host"로 실패한다(옛 클러스터 주소가 아예 사라졌으므로)
+aws eks update-kubeconfig --region us-west-1 --name financeagent-dev-eks
+
+# 3. 네임스페이스/IRSA ServiceAccount/로깅 — Terraform이 관리 안 하는 클러스터 내부 리소스라 매번 다시 적용
+kubectl apply -f k8s/agent-namespace.yaml -f k8s/agent-serviceaccount.yaml
+kubectl apply -f k8s/fargate-logging.yaml
+
+# 4. CoreDNS 재시작 — Fargate 프로필이 클러스터 생성과 거의 동시에 만들어져서, 최초 CoreDNS
+#    파드가 그 프로필을 못 타고 Pending으로 멈추는 게 매번 재현됨
+kubectl rollout restart deployment coredns -n kube-system
+
+# 5. AWS Load Balancer Controller 재설치 — Helm 릴리스가 클러스터 "안"에 있어서 클러스터를
+#    지우면 같이 사라짐(Terraform이 관리하는 건 IRSA 역할/보안그룹뿐, 컨트롤러 자체는 아님)
+kubectl apply -f k8s/alb-controller-serviceaccount.yaml
+helm repo add eks https://aws.github.io/eks-charts
+helm install aws-load-balancer-controller eks/aws-load-balancer-controller -n kube-system --set clusterName=financeagent-dev-eks --set serviceAccount.create=false --set serviceAccount.name=aws-load-balancer-controller --set region=us-west-1 --set vpcId=vpc-002def4bb8162cd7c
+
+# 6. agent-api 배포 + ALB 노출 — ALB 컨트롤러 파드가 아직 Pending이면 Service 생성이
+#    "no endpoints available for service aws-load-balancer-webhook-service" 에러로 실패한다.
+#    컨트롤러 파드가 1/1 Running 될 때까지 기다린 뒤 다시 apply하면 됨(Deployment는 이미 성공한 채 유지됨)
+kubectl apply -f k8s/agent-api-deployment.yaml
+kubectl apply -f k8s/agent-api-ingress.yaml
+```
+**2026-10-20, 이 순서 그대로 전부 실행해서 끝까지 검증함** — CoreDNS Pending(문제 ①) 재현 확인 후 재시작으로 해결, ALB 컨트롤러 Pending 때 Service 적용이 webhook 에러로 실패하는 것도 재현한 뒤 대기 후 재적용으로 해결, 새 ALB(`k8s-agent-agentapi-a453553e05-2083489262...`)로 `/health`·`/financials` 실제 호출까지 200 확인. **ALB 호스트명은 재생성마다 바뀐다** — 코드/문서에 하드코딩하지 말고 그때그때 `kubectl get ingress -n agent agent-api`로 확인할 것.
+`k8s/bootstrap-agent-db-*.yaml`(스키마 최초 세팅)은 RDS를 destroy가 아니라 stop만 했다면 데이터가 그대로 있어서 다시 안 돌려도 됨. `k8s/rds-relay-pod.yaml`은 DB를 로컬 GUI(DBeaver 등)로 보고 싶을 때만 추가로 적용.
 
 **미착수 (다음에 할 것)**
 - ~~재무 Agent를 어떻게 노출할지 결정~~ → **HTTP API로 구현 완료(2026-10-16)**. `agent/api.py`(`POST /ask`, `GET /health`) + `k8s/agent-api-deployment.yaml`(Deployment+Service, ClusterIP). 질문-답변은 호출한 쪽이 답을 바로 받아야 하는 동기 호출이라 큐(Kafka)보다 HTTP가 맞다고 판단 - 실제 EKS에 배포해서 같은 클러스터 안 다른 파드에서 서비스 DNS(`agent-api.agent.svc.cluster.local:8000`)로 호출되는 것까지 확인함. **주의: Job과 달리 Deployment는 상시 가동이라 계속 비용이 든다** - 안 쓸 때는 `kubectl delete -f k8s/agent-api-deployment.yaml`로 내릴 것
