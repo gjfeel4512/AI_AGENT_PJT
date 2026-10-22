@@ -37,7 +37,7 @@ class WorkflowState(TypedDict,total=False):
 
 
 def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote_executor=None,
-                history_executor=None,market_time=None,models=None):
+                history_executor=None,financial_executor=None,market_time=None,models=None):
     today=today or date.today();models=models or {}
     route_fn=route_fn or route_question;analysis_fn=analysis_fn or analyze_api
 
@@ -58,7 +58,9 @@ def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote
     def route(state):
         task=state.get('current')
         if task is None:return 'collect_results'
-        return 'api_analyze' if task.service=='api' and task.action=='inquire' else 'unavailable'
+        if task.service=='api' and task.action=='inquire':return 'api_analyze'
+        if task.service=='financial':return 'financial_execute'
+        return 'unavailable'
 
     @traced('workflow.py · api_analyze')
     def api_analyze(state):
@@ -125,11 +127,26 @@ def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote
             result['answer']='실행할 API 요청이 없습니다.'
         return {'results':{**state['results'],state['current'].id:result}}
 
+    @traced('workflow.py · financial_execute')
+    def financial_execute(state):
+        task=state['current']
+        if financial_executor is None:
+            # 실행기를 안 넘기면(대부분의 테스트, 또는 호출부에서 의도적으로 뺀 경우) 예전처럼
+            # 미연결로 남긴다 - api_execute가 quote_executor/history_executor 없을 때 실행을
+            # 건너뛰는 것과 같은 패턴.
+            result={'status':'not_connected','answer':'재무제표 담당은 아직 연결되지 않았습니다.',
+                    'dependency_statuses':{dep:state['results'][dep]['status'] for dep in task.depends_on}}
+        else:
+            try:
+                result={'status':'ok','answer':financial_executor(task)}
+            except requests.RequestException as exc:
+                result={'status':'failed','answer':f'재무 Agent 호출 실패: {exc}'}
+        return {'results':{**state['results'],task.id:result}}
+
     @traced('workflow.py · unavailable')
     def unavailable(state):
         task=state['current']
-        message={'financial':'재무제표 담당은 아직 연결되지 않았습니다.',
-                 'report':'보고서 담당은 아직 연결되지 않았습니다.',
+        message={'report':'보고서 담당은 아직 연결되지 않았습니다.',
                  'api':'API 업무처리는 아직 연결되지 않았습니다. 현재는 조회만 지원합니다.'}[task.service]
         result={'status':'not_connected','answer':message,
                 'dependency_statuses':{dep:state['results'][dep]['status'] for dep in task.depends_on}}
@@ -146,15 +163,17 @@ def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote
     builder=StateGraph(WorkflowState)
     nodes={'supervisor_plan':supervisor_plan,'supervisor_dispatch':supervisor_dispatch,
            'api_analyze':api_analyze,'candidate_search':candidate_search,'api_prepare':api_prepare,
-           'api_execute':api_execute,'record_api_result':record_api_result,'unavailable':unavailable,
+           'api_execute':api_execute,'record_api_result':record_api_result,
+           'financial_execute':financial_execute,'unavailable':unavailable,
            'collect_results':collect,'finalize':finalize}
     for name,fn in nodes.items():builder.add_node(name,fn)
     builder.add_edge(START,'supervisor_plan');builder.add_edge('supervisor_plan','supervisor_dispatch')
     builder.add_conditional_edges('supervisor_dispatch',route,
-        {name:name for name in ('api_analyze','unavailable','collect_results')})
+        {name:name for name in ('api_analyze','financial_execute','unavailable','collect_results')})
     for source,target in zip(['api_analyze','candidate_search','api_prepare','api_execute'],
                              ['candidate_search','api_prepare','api_execute','record_api_result']):
         builder.add_edge(source,target)
-    builder.add_edge('record_api_result','supervisor_dispatch');builder.add_edge('unavailable','supervisor_dispatch')
+    builder.add_edge('record_api_result','supervisor_dispatch')
+    builder.add_edge('financial_execute','supervisor_dispatch');builder.add_edge('unavailable','supervisor_dispatch')
     builder.add_edge('collect_results','finalize');builder.add_edge('finalize',END)
     return builder.compile()

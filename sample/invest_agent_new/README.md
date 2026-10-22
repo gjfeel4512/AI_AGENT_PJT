@@ -25,8 +25,9 @@ flowchart TD
     PR --> EX["api_execute(): 실제 GET / 응답 처리"]
     EX --> REC["record_api_result(): 담당 결과 보존"]
     REC --> DIS
-    ROUTE -->|financial: 재무 담당 미연결| NA["unavailable(): 미연결 결과 보존"]
-    ROUTE -->|report: 보고서 담당 미연결| NA
+    ROUTE -->|financial| FE["financial_execute(): 재무 Agent HTTP 호출(/ask)"]
+    FE --> DIS
+    ROUTE -->|report: 보고서 담당 미연결| NA["unavailable(): 미연결 결과 보존"]
     ROUTE -->|api / process: 업무처리 미연결| NA
     NA --> DIS
     DIS -->|남은 작업 없음 또는 거절| COL["collect_results(): 모든 담당 결과 수집"]
@@ -87,7 +88,7 @@ Markdown은 LLM의 역할과 업무별 해석 지침이다. 파일이 존재하�
 종목코드·API ID·파라미터·quote/history 세부 객체는 이 스키마에 없다.
 
 최초 입력은 고객 원문, 오늘 날짜, `capability_catalog.py / service_index()`의 작은 담당 목차다.
-목차의 API 지원 주제·상품은 ontology의 실제 등록 값에서 생성한다. 재무·보고서의 연결 상태는 미연결이다.
+목차의 API 지원 주제·상품은 ontology의 실제 등록 값에서 생성한다. 보고서의 연결 상태는 미연결, 재무는 연결됨(HTTP).
 
 `check_capability()` 도구는 product/topic/data_kind/series 일부 조건으로 API 후보 존재만 확인한다.
 종합 LLM은 API 조회 작업을 제출하기 전에 이 도구로 지원 범위를 확인해야 한다.
@@ -101,7 +102,7 @@ fin-1: 삼성전자 작년 부채비율 → financial
 rep-1: 보고서 → report / depends_on=[api-1, fin-1]
 ```
 
-재무·보고서가 미연결이어도 작업을 삭제하지 않는다. 현재가 결과와 미연결 상태를 함께 최종 답변에 전달한다.
+보고서가 미연결이어도 작업을 삭제하지 않는다. 현재가·재무 결과와 보고서 미연결 상태를 함께 최종 답변에 전달한다.
 단순히 여러 조회 결과를 한 표로 모으는 요청은 최종 답변 단계가 담당하며 별도 report 구현으로 가장하지 않는다.
 
 ## 3. API 의미 분석 — api_analyzer.py / analyze_api()
@@ -222,12 +223,14 @@ NAV history는 ETF 대상이며 NAV 종목 스냅샷을 과거 시계열로 바�
 조회 실패는 해당 요청의 실패로 남기며 다른 요청 실행과 최종 수집을 이어간다.
 
 `record_api_result()`는 API 상세 요청별 결과를 상위 담당 작업 ID에 보존한다.
-재무·보고서·업무처리는 `unavailable()`이 `not_connected` 결과를 남긴다.
-이들은 실제 담당 구현이 아니다. `financial_state`, `report_state` 슬롯은 향후 연결을 위해 유지한다.
+보고서·업무처리는 `unavailable()`이 `not_connected` 결과를 남긴다(아직 실제 담당 구현 없음).
+재무는 `financial_execute()`가 필감중님 팀 재무 Agent의 `/ask` HTTP 엔드포인트를 실제로
+호출한다(`llm_demo.py`가 `financial_executor`로 주입) - `financial_state` 슬롯은 향후
+구조화된 상태 보존용으로 유지, `report_state`는 보고서 Agent 연결 전까지 미사용.
 
 `result_collector.py / collect_results()`는 원래 담당 작업 목록을 순회해 성공·부분 성공·실패·미연결·
 미지원·조건 확인을 모두 수집한다. 선행 작업은 결과 ID가 존재하면 완료된 것으로 취급하되 성공 여부도 최종 근거에 전달한다.
-현재 재무·보고서는 실행하지 않으므로 실패한 자료를 바탕으로 보고서를 작성하는 동작은 없다.
+현재 보고서는 실행하지 않으므로 실패한 자료를 바탕으로 보고서를 작성하는 동작은 없다.
 
 ### 각 담당 내부 흐름
 
@@ -253,20 +256,29 @@ flowchart TD
 spot 응답에 필요한 값이 없으면 등록된 보완 호출을 검토한다. history는 API별 페이지·요청 범위·시간 필터를 적용한다.
 API가 받지 않는 날짜 입력을 추가하거나 최신 값을 과거 값으로 바꾸지 않는다.
 
-**재무·보고서 담당**은 연결 지점만 존재한다. 아래는 현재 구현이며, SQL·검색·보고서 생성기를 의미하지 않는다.
+**재무 담당**은 2026-10-22부터 실제로 연결됐다(HTTP 호출). **보고서 담당**은 아직 연결 지점만 존재한다.
 
 ```mermaid
 flowchart TD
     FIN["ServiceTask.service=financial"] --> ROUTE["workflow.py · route()"]
+    ROUTE -->|financial| FE["financial_execute()<br/>requests.post(FINANCE_TEAM_AGENT_URL + '/ask')"]
+    FE -->|성공| OK["{'status':'ok','answer':...}"]
+    FE -->|requests.RequestException| FAIL["{'status':'failed','answer':'재무 Agent 호출 실패: ...'}"]
     REP["ServiceTask.service=report<br/>depends_on으로 선행 결과 지정"] --> ROUTE
-    ROUTE --> NA["workflow.py · unavailable()<br/>not_connected + 안내 + 선행 상태 저장"]
-    NA --> DIS["supervisor_dispatch()<br/>다음 작업 선택"]
+    ROUTE -->|report| NA["workflow.py · unavailable()<br/>not_connected + 안내 + 선행 상태 저장"]
+    OK --> DIS["supervisor_dispatch()<br/>다음 작업 선택"]
+    FAIL --> DIS
+    NA --> DIS
     DIS -->|모든 작업 종료| COL["result_collector.py · collect_results()"]
     COL --> FINAL["answer_writer.py · write_answer()<br/>조회 결과와 미연결 범위를 함께 안내"]
 ```
 
-재무 Agent의 SQL 작성·지표 계산, 보고서 Agent의 웹/DART 검색·본문 작성은 현재 프로젝트에 구현되어 있지 않다.
-최종 답변 LLM은 확보한 결과를 설명하는 역할이며 미연결 보고서 Agent가 실행된 것으로 표시하지 않는다.
+재무 Agent 자체의 DART 조회·지표 계산 로직은 이 프로젝트에 재구현하지 않고, 그 팀이 운영하는
+`/ask` HTTP 엔드포인트를 그대로 호출해서 답변 텍스트만 받아온다(`llm_demo.py`의
+`ask_financial_agent()`, 환경변수 `FINANCE_TEAM_AGENT_URL`, 기본값 `http://localhost:8010`).
+보고서 Agent의 웹/DART 검색·본문 작성은 아직 호출 지점이 없다 - 연결되면 `financial_execute`와
+같은 패턴(`report_executor` 주입)으로 추가하면 된다. 최종 답변 LLM은 확보한 결과를 설명하는
+역할이며 미연결 보고서 Agent가 실행된 것으로 표시하지 않는다.
 
 ### 검증은 어느 단계에서 무엇을 검사하는가
 

@@ -10,6 +10,7 @@ from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import requests
 from dotenv import load_dotenv
 
 from ontology import load
@@ -21,6 +22,19 @@ from quote_executor import execute_quote
 from execution_trace import ExecutionTrace, traced, trace_event, encode
 from market_clock import parse_market_time
 from history_executor import execute_history
+
+# 재무 Agent(필감중님 팀)의 /ask HTTP 엔드포인트. 포트는 agent/api.py 기준(main 브랜치는
+# 8010, 이 브랜치가 머지되기 전 로컬 테스트 중이면 agent/api.py가 실제로 뜬 포트로 맞출 것.
+FINANCE_TEAM_AGENT_URL = os.getenv('FINANCE_TEAM_AGENT_URL', 'http://localhost:8010')
+
+
+def ask_financial_agent(task):
+    """ServiceTask.question(자연어)을 그대로 /ask에 넘긴다 - 재무제표 숫자뿐 아니라
+    비율(부채비율 등) 계산도 재무 Agent의 tool-calling이 처리하므로 /financials(숫자 전용)
+    대신 /ask를 쓴다."""
+    response = requests.post(f'{FINANCE_TEAM_AGENT_URL}/ask', json={'question': task.question}, timeout=30)
+    response.raise_for_status()
+    return response.json()['answer']
 
 
 def main():
@@ -92,7 +106,8 @@ def run_question(root, question, model, *, startup=None, auth=None, execute_quot
         runner = (lambda task, prepared: execute_quote(task, onto, prepared, auth=auth)) if execute_quotes else None
         history_runner = (lambda task, prepared: execute_history(task,onto,prepared,auth=auth)) if execute_quotes else None
         graph = build_graph(onto, llm, model, today=today, quote_executor=runner,
-                            history_executor=history_runner, market_time=market_time, models={
+                            history_executor=history_runner, financial_executor=ask_financial_agent,
+                            market_time=market_time, models={
                                 'router':os.getenv('ANTHROPIC_ROUTER_MODEL',model),
                                 'api_analyzer':os.getenv('ANTHROPIC_API_MODEL',model),
                                 'answer':os.getenv('ANTHROPIC_ANSWER_MODEL',model)})

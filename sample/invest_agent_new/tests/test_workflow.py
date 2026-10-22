@@ -55,6 +55,27 @@ def test_mixed_services_and_failed_dependencies_are_all_collected():
     assert list(state['results'])==['a','f','r']
 
 
+def test_financial_task_calls_injected_executor_and_reports_ok():
+    plan=RoutePlan(tasks=[ServiceTask(id='f',question='삼성전자 부채비율',service='financial')])
+    sent=[]
+    def executor(task):
+        sent.append(task.question)
+        return '삼성전자의 부채비율은 27.4%입니다.'
+    state=build_graph(load(ROOT),None,'fake',route_fn=lambda *a,**kw:plan,
+        financial_executor=executor).invoke({'question':'부채비율'})
+    assert sent==['삼성전자 부채비율']
+    assert state['results']['f']=={'status':'ok','answer':'삼성전자의 부채비율은 27.4%입니다.'}
+
+
+def test_financial_task_reports_failed_when_executor_raises():
+    plan=RoutePlan(tasks=[ServiceTask(id='f',question='삼성전자 부채비율',service='financial')])
+    def executor(task):raise requests.ConnectTimeout('재무 Agent 연결 실패')
+    state=build_graph(load(ROOT),None,'fake',route_fn=lambda *a,**kw:plan,
+        financial_executor=executor).invoke({'question':'부채비율'})
+    assert state['results']['f']['status']=='failed'
+    assert '재무 Agent 호출 실패' in state['results']['f']['answer']
+
+
 def test_successful_query_continues_when_other_api_request_is_ambiguous():
     onto=load(ROOT);sent=[]
     def get(*args,**kwargs):
