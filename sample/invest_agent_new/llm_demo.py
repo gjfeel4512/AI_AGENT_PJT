@@ -1,7 +1,9 @@
 """실행: python main.py '삼성전자와 SK하이닉스 현재가 알려줘'
 
-Anthropic API 직접 호출. ANTHROPIC_API_KEY 설정 필요. 기본 모델: claude-haiku-5-5.
-LangGraph로 요청을 담당 노드에 배정한다. 현재 활성 담당은 KIS뿐이다. 기본으로 spot·history GET 조회를 실행하며 --plan-only로 계획만 확인할 수 있다.
+LLM은 재무 Agent(필감중님 팀)와 동일하게 AWS Bedrock을 쓴다(llm_bedrock.py) - 별도
+Anthropic API 키가 필요 없고, 환경에 이미 있는 AWS 자격증명을 그대로 쓴다. 기본 모델:
+us.anthropic.claude-haiku-5-5(크로스리전 추론 프로필).
+LangGraph로 요청을 담당 노드에 배정한다. 현재 활성 담당은 KIS·재무뿐이다. 기본으로 spot·history GET 조회를 실행하며 --plan-only로 계획만 확인할 수 있다.
 """
 import argparse
 import json
@@ -28,11 +30,19 @@ from history_executor import execute_history
 FINANCE_TEAM_AGENT_URL = os.getenv('FINANCE_TEAM_AGENT_URL', 'http://localhost:8010')
 
 
-def ask_financial_agent(task):
+def ask_financial_agent(task, prior_turns):
     """ServiceTask.question(자연어)을 그대로 /ask에 넘긴다 - 재무제표 숫자뿐 아니라
     비율(부채비율 등) 계산도 재무 Agent의 tool-calling이 처리하므로 /financials(숫자 전용)
-    대신 /ask를 쓴다."""
-    response = requests.post(f'{FINANCE_TEAM_AGENT_URL}/ask', json={'question': task.question}, timeout=30)
+    대신 /ask를 쓴다. prior_turns({question,answer} 쌍)는 재무 Agent가 받는 Anthropic
+    메시지 블록 모양({role,content})으로 변환해서 같이 보낸다 - 대화 연속성용."""
+    history = []
+    for turn in prior_turns:
+        history.append({'role': 'user', 'content': turn['question']})
+        history.append({'role': 'assistant', 'content': turn['answer']})
+    response = requests.post(f'{FINANCE_TEAM_AGENT_URL}/ask',
+                             # 재무 Agent 프로세스가 막 뜬 직후 첫 요청은 90초 가까이
+                             # 걸릴 수 있다(실측 88초) - 이후엔 캐시돼서 몇 초로 줄어든다.
+                             json={'question': task.question, 'history': history}, timeout=120)
     response.raise_for_status()
     return response.json()['answer']
 
@@ -45,7 +55,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     # 실행 인자를 주면 그대로 사용하고, VS Code 등에서 인자 없이 실행하면 직접 입력받는다.
     parser.add_argument('question', nargs='?', help='생략하면 터미널에서 질문 입력')
-    parser.add_argument('--model', default=os.getenv('ANTHROPIC_MODEL', 'claude-haiku-5-5'))
+    parser.add_argument('--model', default=os.getenv('BEDROCK_MODEL_ID', 'us.anthropic.claude-haiku-5-5'))
     parser.add_argument('--trace-dir', type=Path, default=root / 'traces', help='입출력 추적 JSONL 저장 폴더')
     execution = parser.add_mutually_exclusive_group()
     execution.add_argument('--execute-quotes', dest='execute_quotes', action='store_true', help='spot·history 시세 GET 조회 실행 (기본값, 기존 명령 호환)')
@@ -83,8 +93,6 @@ def main():
                 print(exc)
             except (EOFError, KeyboardInterrupt):
                 parser.exit(message='\n시간 입력을 취소했습니다.\n')
-        if not os.getenv('ANTHROPIC_API_KEY'):
-            parser.error('sample/.env 또는 환경변수에 ANTHROPIC_API_KEY를 설정하세요.')
         trace_event('llm_demo.py · 입력', question=args.question, model=args.model, market_time=market_time,
                     clock_source='test_input' if market_time else 'system')
         run_question(root, args.question, args.model, startup=startup, auth=auth,
@@ -92,15 +100,16 @@ def main():
 
 
 @traced("llm_demo.py · run_question")
-def run_question(root, question, model, *, startup=None, auth=None, execute_quotes=True, market_time=None):
-    from anthropic import Anthropic
+def run_question(root, question, model, *, startup=None, auth=None, execute_quotes=True, market_time=None,
+                 prior_turns=None):
+    from llm_bedrock import BedrockLLM
     if startup is None:
         auth = auth or KisAuth.from_env()
         startup = initialize_masters(root, auth=auth)
     trace_event('llm_demo.py · 시작 데이터', summary=startup)
     onto = load(root)
     today = (market_time or datetime.now(ZoneInfo('Asia/Seoul'))).date()
-    with Anthropic() as llm:
+    with BedrockLLM(model) as llm:
         if execute_quotes and auth is None:
             raise ValueError('시세 실행에 사용할 시작 인증 객체가 없습니다')
         runner = (lambda task, prepared: execute_quote(task, onto, prepared, auth=auth)) if execute_quotes else None
@@ -108,10 +117,11 @@ def run_question(root, question, model, *, startup=None, auth=None, execute_quot
         graph = build_graph(onto, llm, model, today=today, quote_executor=runner,
                             history_executor=history_runner, financial_executor=ask_financial_agent,
                             market_time=market_time, models={
-                                'router':os.getenv('ANTHROPIC_ROUTER_MODEL',model),
-                                'api_analyzer':os.getenv('ANTHROPIC_API_MODEL',model),
-                                'answer':os.getenv('ANTHROPIC_ANSWER_MODEL',model)})
-        state = graph.invoke({'question': question}, config={'recursion_limit': 200})
+                                'router':os.getenv('BEDROCK_ROUTER_MODEL_ID',model),
+                                'api_analyzer':os.getenv('BEDROCK_API_MODEL_ID',model),
+                                'answer':os.getenv('BEDROCK_ANSWER_MODEL_ID',model)})
+        state = graph.invoke({'question': question, 'prior_turns': prior_turns or []},
+                             config={'recursion_limit': 200})
     plan = state['plan']
     print('== 종합 분류: 담당별 작업 계획 ==')
     print(plan.model_dump_json(indent=2))

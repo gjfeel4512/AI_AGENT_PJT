@@ -34,6 +34,11 @@ class WorkflowState(TypedDict,total=False):
     blocked: bool
     financial_state: dict|None
     report_state: dict|None
+    # 화면이 이전 턴들을 돌려보내면 대화에 이어서 답한다(생략하면 새 대화). 간단한
+    # {question, answer} 쌍 목록 - 재무 Agent의 Anthropic 메시지 블록 형식과는 별개로,
+    # Supervisor 경계에서는 가볍게 들고 다니다가 필요한 곳(라우팅 LLM, 재무 Agent 호출)
+    # 에서 각자 필요한 형식으로 변환한다.
+    prior_turns: list[dict]
 
 
 def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote_executor=None,
@@ -43,7 +48,8 @@ def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote
 
     @traced('workflow.py · supervisor_plan')
     def supervisor_plan(state):
-        plan=route_fn(state['question'],onto,llm,models.get('router',model),today=today)
+        plan=route_fn(state['question'],onto,llm,models.get('router',model),today=today,
+                      history=state.get('prior_turns') or [])
         return {'plan':plan,'pending':order_tasks(plan.tasks),'current':None,'results':{},
                 'relation_routes':{},'blocked':bool(plan.refusal)}
 
@@ -138,7 +144,7 @@ def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote
                     'dependency_statuses':{dep:state['results'][dep]['status'] for dep in task.depends_on}}
         else:
             try:
-                result={'status':'ok','answer':financial_executor(task)}
+                result={'status':'ok','answer':financial_executor(task,state.get('prior_turns') or [])}
             except requests.RequestException as exc:
                 result={'status':'failed','answer':f'재무 Agent 호출 실패: {exc}'}
         return {'results':{**state['results'],task.id:result}}

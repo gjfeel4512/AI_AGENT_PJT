@@ -58,18 +58,28 @@ def test_mixed_services_and_failed_dependencies_are_all_collected():
 def test_financial_task_calls_injected_executor_and_reports_ok():
     plan=RoutePlan(tasks=[ServiceTask(id='f',question='삼성전자 부채비율',service='financial')])
     sent=[]
-    def executor(task):
-        sent.append(task.question)
+    def executor(task,prior_turns):
+        sent.append((task.question,prior_turns))
         return '삼성전자의 부채비율은 27.4%입니다.'
     state=build_graph(load(ROOT),None,'fake',route_fn=lambda *a,**kw:plan,
         financial_executor=executor).invoke({'question':'부채비율'})
-    assert sent==['삼성전자 부채비율']
+    assert sent==[('삼성전자 부채비율',[])]
     assert state['results']['f']=={'status':'ok','answer':'삼성전자의 부채비율은 27.4%입니다.'}
+
+
+def test_financial_task_passes_prior_turns_to_executor():
+    plan=RoutePlan(tasks=[ServiceTask(id='f',question='재작년이랑 비교하면?',service='financial')])
+    received=[]
+    def executor(task,prior_turns):received.append(prior_turns);return '비교 결과'
+    prior=[{'question':'삼성전자 작년 영업이익률','answer':'13.07%입니다.'}]
+    state=build_graph(load(ROOT),None,'fake',route_fn=lambda *a,**kw:plan,
+        financial_executor=executor).invoke({'question':'재작년이랑 비교하면?','prior_turns':prior})
+    assert received==[prior]
 
 
 def test_financial_task_reports_failed_when_executor_raises():
     plan=RoutePlan(tasks=[ServiceTask(id='f',question='삼성전자 부채비율',service='financial')])
-    def executor(task):raise requests.ConnectTimeout('재무 Agent 연결 실패')
+    def executor(task,prior_turns):raise requests.ConnectTimeout('재무 Agent 연결 실패')
     state=build_graph(load(ROOT),None,'fake',route_fn=lambda *a,**kw:plan,
         financial_executor=executor).invoke({'question':'부채비율'})
     assert state['results']['f']['status']=='failed'
