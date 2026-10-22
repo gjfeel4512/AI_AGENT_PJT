@@ -1,0 +1,42 @@
+# EKS 클러스터를 만든 IAM 사용자(필감중님)만 암묵적으로 system:masters 권한을 받고,
+# 나머지는 aws-auth ConfigMap의 mapUsers에 명시적으로 추가해야 kubectl 인증이 된다.
+# 세호님(de-ai-07)이 "인증 거부" 받은 이유 - mapUsers 자체가 비어있었음.
+#
+# 2026-10-22 보안 리뷰 반영: 처음엔 system:masters(전체 클러스터 관리자)로 넣었는데,
+# 세호님이 실제로 필요한 건 agent 네임스페이스에서 자기(보고서 Agent) 배포/디버깅뿐이라
+# 과한 권한이었음 - financeagent-developers 그룹 + agent 네임스페이스 한정 edit 롤로 좁힘
+# (배포/로그/exec 등은 되지만 kube-system·다른 네임스페이스·클러스터 RBAC은 못 건드림).
+#
+# 적용: kubectl apply -f k8s/aws-auth-patch.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aws-auth
+  namespace: kube-system
+data:
+  mapRoles: |
+    - rolearn: arn:aws:iam::827913617635:role/financeagent-dev-eks-fargate-pod-execution-role
+      groups:
+      - system:bootstrappers
+      - system:nodes
+      - system:node-proxier
+      username: system:node:{{SessionName}}
+  mapUsers: |
+    - userarn: arn:aws:iam::827913617635:user/de-ai-07
+      username: de-ai-07
+      groups:
+      - financeagent-developers
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: financeagent-developers-edit
+  namespace: agent
+subjects:
+  - kind: Group
+    name: financeagent-developers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: edit
+  apiGroup: rbac.authorization.k8s.io
