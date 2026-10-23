@@ -82,8 +82,8 @@ def test_live_provider_collects_annual_history_without_team_agent(monkeypatch):
     provider.company = {'name':'삼성전자', 'code':'005930', 'corp_code':'00126380'}
     request = ServiceRequest(company='005930', as_of='2026-10-19')
     calls = []
-    monkeypatch.setattr('app.annual_history.collect', lambda *args: calls.append(args) or [])
-    monkeypatch.setattr(provider.dart, 'financials', lambda *args: [])
+    monkeypatch.setattr('app.annual_history.collect', lambda *args,**kwargs: calls.append(args) or [])
+    monkeypatch.setattr(provider.dart, 'financials', lambda *args,**kwargs: [])
     monkeypatch.setattr('app.team_finance_agent.urlopen', lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError('write-capable team API used')))
     assert provider.fetch('financial', request, '005930') == []
     assert provider.fetch('financial', request, '005930', 'previous_year') == []
@@ -106,6 +106,6 @@ def test_provider_preserves_quarterly_dart_evidence(monkeypatch):
     provider.company = {'name':'삼성전자', 'code':'005930', 'corp_code':'00126380'}
     request = ServiceRequest(company='005930', as_of='2026-10-19')
     marker = object()
-    monkeypatch.setattr('app.annual_history.collect', lambda *args: [])
+    monkeypatch.setattr('app.annual_history.collect', lambda *args,**kwargs: [])
     monkeypatch.setattr(provider.dart, 'financials', lambda *args: [marker])
     assert provider.fetch('financial', request, '005930') == [marker]

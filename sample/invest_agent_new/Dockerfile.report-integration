@@ -1,0 +1,5 @@
+# Preserve the exact running Supervisor runtime and installed dependencies.
+FROM 827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-supervisor@sha256:3b8107a2c4a9df3f6924bd6e1aab0780062315f72f6ec88822936d5efe49e6b6
+COPY sample/invest_agent_new/ /app/sample/invest_agent_new/
+COPY frontend/ /app/frontend/
+WORKDIR /app/sample/invest_agent_new

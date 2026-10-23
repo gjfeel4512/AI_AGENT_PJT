@@ -3,6 +3,7 @@ from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 import json
+import os
 import pytest
 
 from master.auth_kis import KisAuth
@@ -37,8 +38,9 @@ def test_auth_refresh_once_then_header_reuse(capsys,tmp_path):
     auth.refresh()
     assert len(calls)==2
     output=capsys.readouterr().out
-    assert '[KIS 토큰 · 신규 발급] test-private-1' in output
-    assert '[KIS 토큰 · 메모리 재사용] test-private-1' in output
+    assert '[KIS 토큰 · 신규 발급]' in output
+    assert 'test-private-1' not in output and 'test-private-2' not in output
+    assert '[KIS 토큰 · 메모리 재사용]' in output
 
 
 def test_auth_reuses_original_file_cache_across_instances(tmp_path):
@@ -70,7 +72,8 @@ def test_auth_issues_only_when_cache_not_usable(tmp_path,cache):
     restarted=KisAuth('key','secret',session=session,cache_path=path)
     assert restarted.get_access_token()=='new-private-token' and restarted.token_source=='file_cache'
     assert len(calls)==1
-    assert path.stat().st_mode & 0o777==0o600
+    if os.name != 'nt':  # POSIX mode bits do not represent Windows ACLs.
+        assert path.stat().st_mode & 0o777==0o600
 
 
 def test_csv_string_codes_and_ambiguity(tmp_path):

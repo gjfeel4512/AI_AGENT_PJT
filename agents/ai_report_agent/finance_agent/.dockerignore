@@ -11,3 +11,6 @@ outputs/
 data/cache/
 data/captured/
 .git/
+
+.qa*/
+tests/

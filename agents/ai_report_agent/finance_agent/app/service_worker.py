@@ -36,7 +36,7 @@ def main():
                 provider = PublicProvider()
             elif mode == 'live':
                 from .live_provider import LiveProvider
-                provider = LiveProvider()
+                provider = LiveProvider(upstream=service_request.upstream) if service_request.upstream else LiveProvider()
             else:
                 raise ValueError('unsupported mode')
             model = TemplateModel()

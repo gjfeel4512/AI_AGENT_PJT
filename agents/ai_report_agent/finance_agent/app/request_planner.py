@@ -1,7 +1,8 @@
 """추가 LLM 없이 제한된 요청 표현을 검증하고 초점을 확정한다."""
 import re
 from typing import Literal
-from pydantic import Field
+from pydantic import Field, model_validator
+from .supervisor_input import UpstreamResult, SupervisorReportInput
 from .schemas import Request
 
 Focus = Literal['financials', 'issues', 'positives', 'risks']
@@ -18,6 +19,15 @@ class ServiceRequest(Request):
     prompt: str = Field(default='', max_length=1000)
     focus: list[Focus] = Field(default_factory=list, max_length=4)
     writer: Literal['template', 'bedrock'] = 'template'
+    upstream: list[UpstreamResult] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode='after')
+    def validate_upstream(self):
+        if self.upstream:
+            SupervisorReportInput(request_id='service-validation',task_id='service-report',
+                company=self.company,as_of=self.as_of,prompt=self.prompt or '리포트',upstream=self.upstream)
+        return self
+
 
 
 def resolve_focus(prompt, checked):
@@ -57,8 +67,13 @@ def resolve_focus(prompt, checked):
 
 
 def plan(request: ServiceRequest):
-    prompt = request.prompt.strip()
-    company = request.company.strip()
+    original_prompt = request.prompt.strip()
+    prompt = original_prompt
+    # Normalize known company names only; preserve the original question and scope.
+    for alias in sorted({name for names in ALIASES.values() for name in names},key=len,reverse=True):
+        pattern = r'\s*'.join(map(re.escape,alias))
+        prompt = re.sub(pattern,lambda match:alias,prompt,flags=re.IGNORECASE)
+    company = re.sub(r'\s+','',request.company.strip())
     canonical = next((code for code, aliases in ALIASES.items()
                       if company == code or company.casefold() in [x.casefold() for x in aliases]), company)
     mentioned = {code for code, aliases in ALIASES.items()
@@ -99,7 +114,7 @@ def plan(request: ServiceRequest):
         raise ValueError('지원 요청 예: 최근 실적과 위험 요인을 정리해줘. 기업과 기준일도 확인해 주세요.')
     if request.writer == 'bedrock' and request.mode == 'mock':
         raise ValueError('데모 데이터는 유료 AI 작성에 사용할 수 없습니다.')
-    return request.model_copy(update={'company': canonical, 'prompt': prompt, 'focus': selected})
+    return request.model_copy(update={'company': canonical, 'prompt': original_prompt, 'focus': selected})
 
 
 class FocusedModel:

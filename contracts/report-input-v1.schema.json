@@ -1,0 +1,344 @@
+{
+  "$defs": {
+    "Financial": {
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        },
+        "unit": {
+          "enum": [
+            "억원",
+            "백만원",
+            "원"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "연결",
+            "별도"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "year": {
+          "title": "Year",
+          "type": "integer"
+        },
+        "quarter": {
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Quarter",
+          "type": "integer"
+        },
+        "period": {
+          "enum": [
+            "분기",
+            "누적"
+          ],
+          "title": "Period",
+          "type": "string"
+        }
+      },
+      "required": [
+        "metric",
+        "value",
+        "unit",
+        "basis",
+        "year",
+        "quarter",
+        "period"
+      ],
+      "title": "Financial",
+      "type": "object"
+    },
+    "InputSource": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "provider": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Provider",
+          "type": "string"
+        },
+        "published_at": {
+          "format": "date-time",
+          "title": "Published At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "url",
+        "provider",
+        "published_at"
+      ],
+      "title": "InputSource",
+      "type": "object"
+    },
+    "SuppliedFinancial": {
+      "additionalProperties": false,
+      "properties": {
+        "company_code": {
+          "pattern": "^\\d{6}$",
+          "title": "Company Code",
+          "type": "string"
+        },
+        "financial": {
+          "$ref": "#/$defs/Financial"
+        },
+        "source": {
+          "$ref": "#/$defs/InputSource"
+        }
+      },
+      "required": [
+        "company_code",
+        "financial",
+        "source"
+      ],
+      "title": "SuppliedFinancial",
+      "type": "object"
+    },
+    "SuppliedMarketValue": {
+      "additionalProperties": false,
+      "properties": {
+        "company_code": {
+          "pattern": "^\\d{6}$",
+          "title": "Company Code",
+          "type": "string"
+        },
+        "metric": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Metric",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        },
+        "unit": {
+          "maxLength": 30,
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/InputSource"
+        }
+      },
+      "required": [
+        "company_code",
+        "metric",
+        "value",
+        "unit",
+        "observed_at",
+        "source"
+      ],
+      "title": "SuppliedMarketValue",
+      "type": "object"
+    },
+    "UpstreamResult": {
+      "additionalProperties": false,
+      "properties": {
+        "task_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Task Id",
+          "type": "string"
+        },
+        "service": {
+          "enum": [
+            "financial",
+            "api"
+          ],
+          "title": "Service",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "failed",
+            "not_connected",
+            "needs_input"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "financials": {
+          "items": {
+            "$ref": "#/$defs/SuppliedFinancial"
+          },
+          "maxItems": 30,
+          "title": "Financials",
+          "type": "array"
+        },
+        "market_values": {
+          "items": {
+            "$ref": "#/$defs/SuppliedMarketValue"
+          },
+          "maxItems": 100,
+          "title": "Market Values",
+          "type": "array"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "service",
+        "status"
+      ],
+      "title": "UpstreamResult",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "request_id": {
+      "pattern": "^[A-Za-z0-9_-]{8,100}$",
+      "title": "Request Id",
+      "type": "string"
+    },
+    "task_id": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Task Id",
+      "type": "string"
+    },
+    "company": {
+      "pattern": "^\\d{6}$",
+      "title": "Company",
+      "type": "string"
+    },
+    "as_of": {
+      "format": "date",
+      "title": "As Of",
+      "type": "string"
+    },
+    "prompt": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Prompt",
+      "type": "string"
+    },
+    "focus": {
+      "items": {
+        "enum": [
+          "financials",
+          "issues",
+          "positives",
+          "risks"
+        ],
+        "type": "string"
+      },
+      "maxItems": 4,
+      "title": "Focus",
+      "type": "array"
+    },
+    "news_days": {
+      "default": 7,
+      "maximum": 365,
+      "minimum": 1,
+      "title": "News Days",
+      "type": "integer"
+    },
+    "disclosure_days": {
+      "default": 90,
+      "maximum": 730,
+      "minimum": 1,
+      "title": "Disclosure Days",
+      "type": "integer"
+    },
+    "mode": {
+      "const": "live",
+      "default": "live",
+      "title": "Mode",
+      "type": "string"
+    },
+    "writer": {
+      "default": "template",
+      "enum": [
+        "template",
+        "bedrock"
+      ],
+      "title": "Writer",
+      "type": "string"
+    },
+    "persist_financials": {
+      "const": false,
+      "default": false,
+      "title": "Persist Financials",
+      "type": "boolean"
+    },
+    "upstream": {
+      "items": {
+        "$ref": "#/$defs/UpstreamResult"
+      },
+      "maxItems": 20,
+      "title": "Upstream",
+      "type": "array"
+    }
+  },
+  "required": [
+    "request_id",
+    "task_id",
+    "company",
+    "as_of",
+    "prompt"
+  ],
+  "title": "SupervisorReportInput",
+  "type": "object"
+}

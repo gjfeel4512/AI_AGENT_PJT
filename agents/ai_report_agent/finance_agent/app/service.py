@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from .service_execution import execute as isolated_execute, ExecutionTimeout
 from .harness import LimitExceeded
 from .schemas import Report
+from .supervisor_input import SupervisorReportInput
 from .request_planner import ServiceRequest, plan
 from .service_records import claim, write_json, valid_run_id
 from .output import markdown
@@ -35,6 +36,11 @@ def create_app(output_root=None, runner=None):
         if name not in ('app.js', 'style.css'):
             raise HTTPException(404)
         return FileResponse(ROOT / 'web' / name)
+
+    @app.post('/integration/report-input/validate', response_model=SupervisorReportInput)
+    def validate_supervisor_input(request: SupervisorReportInput):
+        """입력 계약 점검 전용. 자료 조회·DB 저장·AI 생성은 실행하지 않는다."""
+        return request
 
     @app.get('/health')
     def health():
@@ -203,6 +209,17 @@ def create_app(output_root=None, runner=None):
     def customer_example():
         result = example()
         return {**customer_payload(Report.model_validate(result['report'])), 'example':True}
+
+    @app.post('/integration/reports', status_code=201)
+    def integration_create(request: SupervisorReportInput, http: HTTPRequest):
+        import hashlib
+        # Routing task IDs can change when the Supervisor replans a retry.
+        # One input request supports one report; reuse the original request ID.
+        key=hashlib.sha256(('supervisor-report:'+request.request_id).encode()).hexdigest()
+        service_request=ServiceRequest(company=request.company,as_of=request.as_of,
+            prompt=request.prompt,focus=request.focus,news_days=request.news_days,
+            disclosure_days=request.disclosure_days,mode=request.mode,writer=request.writer,upstream=request.upstream)
+        return customer_create(service_request,http,key)
 
     @app.post('/customer/reports', status_code=201)
     def customer_create(request: ServiceRequest, http: HTTPRequest, idempotency_key: str | None = Header(default=None)):

@@ -34,6 +34,8 @@ class WorkflowState(TypedDict,total=False):
     blocked: bool
     financial_state: dict|None
     report_state: dict|None
+    report_context: dict
+    request_id: str
     # 화면이 이전 턴들을 돌려보내면 대화에 이어서 답한다(생략하면 새 대화). 간단한
     # {question, answer} 쌍 목록 - 재무 Agent의 Anthropic 메시지 블록 형식과는 별개로,
     # Supervisor 경계에서는 가볍게 들고 다니다가 필요한 곳(라우팅 LLM, 재무 Agent 호출)
@@ -42,7 +44,7 @@ class WorkflowState(TypedDict,total=False):
 
 
 def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote_executor=None,
-                history_executor=None,financial_executor=None,market_time=None,models=None):
+                history_executor=None,financial_executor=None,report_executor=None,market_time=None,models=None):
     today=today or date.today();models=models or {}
     route_fn=route_fn or route_question;analysis_fn=analysis_fn or analyze_api
 
@@ -66,6 +68,7 @@ def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote
         if task is None:return 'collect_results'
         if task.service=='api' and task.action=='inquire':return 'api_analyze'
         if task.service=='financial':return 'financial_execute'
+        if task.service=='report':return 'report_execute'
         return 'unavailable'
 
     @traced('workflow.py · api_analyze')
@@ -144,9 +147,23 @@ def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote
                     'dependency_statuses':{dep:state['results'][dep]['status'] for dep in task.depends_on}}
         else:
             try:
-                result={'status':'ok','answer':financial_executor(task,state.get('prior_turns') or [])}
+                value=financial_executor(task,state.get('prior_turns') or [])
+                result=value if isinstance(value,dict) else {'status':'ok','answer':value}
             except requests.RequestException as exc:
                 result={'status':'failed','answer':f'재무 Agent 호출 실패: {exc}'}
+        return {'results':{**state['results'],task.id:result}}
+
+    @traced('workflow.py · report_execute')
+    def report_execute(state):
+        task=state['current']
+        if report_executor is None:
+            result={'status':'not_connected','answer':'보고서 담당은 아직 연결되지 않았습니다.'}
+        else:
+            try:
+                result=report_executor(task,state)
+            except requests.RequestException:
+                result={'status':'failed','answer':'리포트 서비스 호출에 실패했습니다.'}
+        result={**result,'dependency_statuses':{dep:state['results'][dep]['status'] for dep in task.depends_on}}
         return {'results':{**state['results'],task.id:result}}
 
     @traced('workflow.py · unavailable')
@@ -164,22 +181,26 @@ def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote
 
     @traced('workflow.py · supervisor_finalize')
     def finalize(state):
+        report_results=[state['results'][t.id] for t in state['plan'].tasks if t.service=='report']
+        if report_results and all(t.service=='report' for t in state['plan'].tasks):
+            return {'answer':'\n'.join(r.get('answer','') for r in report_results)}
         return {'answer':write_answer(state,onto,llm,models.get('answer',model))}
 
     builder=StateGraph(WorkflowState)
     nodes={'supervisor_plan':supervisor_plan,'supervisor_dispatch':supervisor_dispatch,
            'api_analyze':api_analyze,'candidate_search':candidate_search,'api_prepare':api_prepare,
            'api_execute':api_execute,'record_api_result':record_api_result,
-           'financial_execute':financial_execute,'unavailable':unavailable,
+           'financial_execute':financial_execute,'report_execute':report_execute,'unavailable':unavailable,
            'collect_results':collect,'finalize':finalize}
     for name,fn in nodes.items():builder.add_node(name,fn)
     builder.add_edge(START,'supervisor_plan');builder.add_edge('supervisor_plan','supervisor_dispatch')
     builder.add_conditional_edges('supervisor_dispatch',route,
-        {name:name for name in ('api_analyze','financial_execute','unavailable','collect_results')})
+        {name:name for name in ('api_analyze','financial_execute','report_execute','unavailable','collect_results')})
     for source,target in zip(['api_analyze','candidate_search','api_prepare','api_execute'],
                              ['candidate_search','api_prepare','api_execute','record_api_result']):
         builder.add_edge(source,target)
     builder.add_edge('record_api_result','supervisor_dispatch')
+    builder.add_edge('report_execute','supervisor_dispatch')
     builder.add_edge('financial_execute','supervisor_dispatch');builder.add_edge('unavailable','supervisor_dispatch')
     builder.add_edge('collect_results','finalize');builder.add_edge('finalize',END)
     return builder.compile()

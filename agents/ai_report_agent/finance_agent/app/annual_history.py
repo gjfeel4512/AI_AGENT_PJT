@@ -66,9 +66,14 @@ def valid_receipt(receipt, request):
         return False
 
 
-def collect(dart, company, request, reader=None):
+def collect(dart, company, request, reader=None, supplied=()):
     years = list(range(request.as_of.year - 5, request.as_of.year))
-    selected = {}
+    selected = {(d.financial.year,d.financial.metric):d for d in supplied
+                if d.financial and d.company_code==company['code'] and d.financial.year in years
+                and d.financial.quarter==4 and d.financial.period=='누적'
+                and d.financial.basis=='연결' and d.financial.metric in METRICS}
+    if len(selected)==len(years)*len(METRICS):
+        return [selected[(y,m)] for y in years for m in METRICS]
     try:
         cached = (reader or read_team_cache)(company['corp_code'], years)
     except Exception:

@@ -41,6 +41,9 @@ def collect_results(plan,results,onto):
                               'issue':result.get('answer') or result.get('error') or result.get('unsupported')
                                       or result.get('clarifications'),
                               'dependency_statuses':dependencies})
+        if task.service=='report':
+            collected[-1].update(report_available=isinstance(result.get('report'),dict),
+                                 publication=result.get('publication'))
         # 일부 확인 사항도 성공한 items와 별도로 보존한다.
         for issue in result.get('clarifications',[]) if items else []:
             collected.append({'service':task.service,'request':task.question,'status':'needs_input','issue':issue})

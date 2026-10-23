@@ -415,6 +415,8 @@ def build_graph(budget: Budget, output: Path, provider: DataProvider,
             as_of=req.as_of, data_scope=f'뉴스 최근 {req.news_days}일, 주요 공시 최근 {req.disclosure_days}일(기준일 포함); 실적 표는 최신 정기보고서 및 전년 동기, 잠정·실적 발표는 별도 표시',
             financials=comparisons, sources=s['evidence'], uncertainties=list(dict.fromkeys(uncertainties)),
             indicators=indicators,
+            supplied_sources=(provider.supplied_report_sources()
+                if callable(getattr(provider,'supplied_report_sources',None)) else []),
             financial_history_sources=(provider.financial_history_sources(s['company']['code'], req.as_of)
                 if callable(getattr(provider, 'financial_history_sources', None)) else []),
             execution=execution, analysis_status=AnalysisStatus(**section_status),

@@ -29,6 +29,8 @@ from pydantic import BaseModel, Field
 
 from ontology import load
 from workflow import build_graph
+from report_client import make_report_executor
+from datetime import datetime, timedelta, timezone, date
 from master.bootstrap import initialize_masters
 from master.auth_kis import KisAuth
 from quote_executor import execute_quote
@@ -45,7 +47,7 @@ logger = logging.getLogger(__name__)
 FINANCE_TEAM_AGENT_URL = os.getenv("FINANCE_TEAM_AGENT_URL", "http://localhost:8010")
 
 
-def ask_financial_agent(task, prior_turns: list[dict]) -> str:
+def ask_financial_agent(task, prior_turns: list[dict]) -> str | dict:
     # 재무 Agent의 /ask는 history를 Anthropic 메시지 블록 모양({role, content})으로 받는다
     # (agent/api.py 참고) - Supervisor가 들고 다니는 단순 {question, answer} 쌍에서 매번
     # 새로 구성한다. tool 호출 내부 기록은 없어도 자연어 질문-답변만으로 문맥 파악은 충분하다.
@@ -59,7 +61,10 @@ def ask_financial_agent(task, prior_turns: list[dict]) -> str:
                              # (실측: 88초) - 그 뒤엔 캐시돼서 몇 초로 줄어든다.
                              json={"question": task.question, "history": history}, timeout=120)
     response.raise_for_status()
-    return response.json()["answer"]
+    data=response.json()
+    if isinstance(data.get('report_input'),dict):
+        return {'status':'ok','answer':data.get('answer',''), 'report_input':data['report_input']}
+    return data['answer']
 
 
 # 인증/마스터데이터/ontology는 전부 KIS·네트워크를 실제로 건드리는 무거운 초기화라
@@ -89,16 +94,24 @@ app.add_middleware(
 )
 
 
+class ReportContext(BaseModel):
+    company: str = Field(pattern=r'^\d{6}$')
+    as_of: date | None = None
+
+
 class AskRequest(BaseModel):
     # agent/api.py와 동일한 상한 이유(입력 크기로 LLM 비용 증폭 방지).
     question: str = Field(max_length=2000)
     # 이전 턴의 AskResponse.messages를 그대로 돌려보내면 그 대화에 이어서 답한다(생략하면
     # 새 대화) - agent/api.py와 동일한 무상태 패턴. 각 항목은 {"question":str,"answer":str}.
     history: list[dict] = Field(default_factory=list, max_length=20)
+    request_id: str | None = Field(default=None, pattern=r'^[A-Za-z0-9_-]{8,100}$')
+    report_context: ReportContext | None = None
 
 
 class AskResponse(BaseModel):
     answer: str
+    reports: list[dict] = Field(default_factory=list)
     # 재무 Agent의 출처(sources)는 여기까지 안 올라온다 - ask_financial_agent()가 answer
     # 텍스트만 받아오므로. 화면 응답 모양만 agent/api.py와 맞춘다.
     sources: list[dict] = Field(default_factory=list)
@@ -122,17 +135,26 @@ def ask(request: AskRequest) -> AskResponse:
             graph = build_graph(
                 onto, llm, _model, quote_executor=quote_runner, history_executor=history_runner,
                 financial_executor=ask_financial_agent,
+                report_executor=make_report_executor(os.getenv('REPORT_AGENT_URL'),onto,
+                    datetime.now(timezone(timedelta(hours=9))).date(),
+                    writer=os.getenv('REPORT_AGENT_WRITER','template')),
                 models={"router": os.getenv("BEDROCK_ROUTER_MODEL_ID", _model),
                         "api_analyzer": os.getenv("BEDROCK_API_MODEL_ID", _model),
                         "answer": os.getenv("BEDROCK_ANSWER_MODEL_ID", _model)},
             )
-            state = graph.invoke({"question": request.question, "prior_turns": request.history},
+            state = graph.invoke({"question": request.question, "prior_turns": request.history,
+                                  "request_id": request.request_id,
+                                  "report_context": request.report_context.model_dump(exclude_none=True) if request.report_context else {}},
                                  config={"recursion_limit": 200})
     except Exception as exc:
         logger.exception("supervisor graph 실행 실패")
         raise HTTPException(status_code=500, detail="질문을 처리하는 중 오류가 발생했습니다.") from exc
     messages = [*request.history, {"question": request.question, "answer": state["answer"]}]
-    return AskResponse(answer=state["answer"], finished=not state.get("blocked", False), messages=messages)
+    plan=state.get('plan')
+    report_results=[dict(task_id=t.id,**state['results'][t.id]) for t in plan.tasks if t.service=='report'] if plan else []
+    return AskResponse(answer=state["answer"], finished=not state.get("blocked", False)
+                       and not any(r['status'] in ('running','unknown') for r in report_results),
+                       messages=messages,reports=report_results)
 
 
 # 재무 Agent(agent/api.py)와 동일한 production 화면을 여기서도 서빙한다 - 화면은 이제
