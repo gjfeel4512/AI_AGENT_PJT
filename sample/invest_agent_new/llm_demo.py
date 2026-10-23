@@ -1,9 +1,9 @@
 """실행: python main.py '삼성전자와 SK하이닉스 현재가 알려줘'
 
-LLM은 재무 Agent(필감중님 팀)와 동일하게 AWS Bedrock을 쓴다(llm_bedrock.py) - 별도
-Anthropic API 키가 필요 없고, 환경에 이미 있는 AWS 자격증명을 그대로 쓴다. 기본 모델:
-us.anthropic.claude-haiku-5-5(크로스리전 추론 프로필).
-LangGraph로 요청을 담당 노드에 배정한다. 현재 활성 담당은 KIS·재무뿐이다. 기본으로 spot·history GET 조회를 실행하며 --plan-only로 계획만 확인할 수 있다.
+LLM은 AWS Bedrock을 쓴다(llm_bedrock.py) - ANTHROPIC_API_KEY 불필요, 환경의 AWS 자격증명을 그대로 씀.
+기본 모델: us.anthropic.claude-haiku-5-5(크로스리전 추론 프로필).
+LangGraph로 요청을 KIS·재무·보고서 담당 노드에 배정한다. 기본으로 spot·history GET 조회를
+실행하며 --plan-only로 계획만 확인할 수 있다.
 """
 import argparse
 import json
@@ -26,30 +26,26 @@ from execution_trace import ExecutionTrace, traced, trace_event, encode
 from market_clock import parse_market_time
 from history_executor import execute_history
 
-# 재무 Agent(필감중님 팀)의 /ask HTTP 엔드포인트. 포트는 agent/api.py 기준(main 브랜치는
-# 8010, 이 브랜치가 머지되기 전 로컬 테스트 중이면 agent/api.py가 실제로 뜬 포트로 맞출 것.
+# 재무 Agent(agent/api.py)의 /ask HTTP 엔드포인트.
 FINANCE_TEAM_AGENT_URL = os.getenv('FINANCE_TEAM_AGENT_URL', 'http://localhost:8010')
 
 
 def ask_financial_agent(task, prior_turns):
-    """ServiceTask.question(자연어)을 그대로 /ask에 넘긴다 - 재무제표 숫자뿐 아니라
-    비율(부채비율 등) 계산도 재무 Agent의 tool-calling이 처리하므로 /financials(숫자 전용)
-    대신 /ask를 쓴다. prior_turns({question,answer} 쌍)는 재무 Agent가 받는 Anthropic
-    메시지 블록 모양({role,content})으로 변환해서 같이 보낸다 - 대화 연속성용."""
+    """ServiceTask.question(자연어)을 그대로 /ask에 넘긴다 - 비율 계산도 재무 Agent의
+    tool-calling이 처리하므로 /financials(숫자 전용) 대신 /ask를 쓴다. prior_turns는
+    재무 Agent의 메시지 블록 모양({role,content})으로 변환해서 대화 연속성을 유지한다."""
     history = []
     for turn in prior_turns:
         history.append({'role': 'user', 'content': turn['question']})
         history.append({'role': 'assistant', 'content': turn['answer']})
     response = requests.post(f'{FINANCE_TEAM_AGENT_URL}/ask',
-                             # 재무 Agent 프로세스가 막 뜬 직후 첫 요청은 90초 가까이
-                             # 걸릴 수 있다(실측 88초) - 이후엔 캐시돼서 몇 초로 줄어든다.
-                             json={'question': task.question, 'history': history}, timeout=120)
+                             json={'question': task.question, 'history': history},
+                             timeout=120)  # 첫 요청은 DART 초기화로 느릴 수 있음(실측 88초)
     response.raise_for_status()
     return response.json()['answer']
 
 
-# 보고서 Agent(세호님 팀)의 /integration/reports. api.py와 동일하게
-# report_client.make_report_executor로 연결한다(종목코드·기준일은 ontology에서 직접 파싱).
+# 보고서 Agent의 /integration/reports. api.py와 동일한 report_client.make_report_executor로 연결.
 REPORT_AGENT_URL = os.getenv('REPORT_AGENT_URL')
 REPORT_AGENT_WRITER = os.getenv('REPORT_AGENT_WRITER', 'template')
 

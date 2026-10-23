@@ -48,10 +48,7 @@ def _load_company_aliases(
     path: Optional[Path] = None,
 ) -> tuple[dict[str, str], tuple[tuple[str, str], ...], dict[str, list[str]]]:
     """company_aliases.csv에서 닉네임/접두사 변형/그룹명 힌트를 읽는다.
-
-    예전엔 이 테이블들이 코드에 하드코딩돼 있어서 팀원이 별칭 하나 추가하려면 Python을
-    고쳐야 했다. CSV로 빼서 코드 수정 없이(PR에서 데이터 한 줄 리뷰만으로) 추가할 수 있게
-    했다 - 새 의존성(PyYAML 등) 없이 stdlib csv로 충분한 규모라 YAML은 안 씀."""
+    코드 수정 없이 CSV 한 줄 추가로 별칭을 늘릴 수 있게 하드코딩 대신 파일로 분리."""
     path = path or Path(__file__).with_name("company_aliases.csv")
     nicknames: dict[str, str] = {}
     prefixes: list[tuple[str, str]] = []
@@ -157,8 +154,7 @@ class FinancialClient(DartClient):
         """DART 공시대상 전체 기업 목록(상장사 + 비상장 사업보고서 제출대상법인 포함).
 
         비바리퍼블리카(토스)처럼 비상장인데도 주주수/자산총액 요건으로 사업보고서를 내는
-        대형 비상장사도 검색되게, 상장 여부로 거르지 않는다(stock_code 유무와 무관하게 전부
-        포함 - 2026-10 확인: 비바리퍼블리카도 2023년부터 사업보고서 데이터가 실제로 있음).
+        대형 비상장사도 검색되게, 상장 여부(stock_code 유무)로 거르지 않는다.
         처음 한 번만 DART에서 받고 이후엔 로컬 캐시를 쓴다."""
         if self._corps is not None:
             return self._corps
@@ -186,10 +182,9 @@ class FinancialClient(DartClient):
         wanted = {_norm(v) for v in _name_variants(q)}
         exact = [c for c in index if _norm(c.corp_name) in wanted]
         if exact:
-            # 이름이 완전히 같은 비상장 회사가 따로 등록돼 있는 경우가 있다(예: "카카오"가
-            # 상장사 035720과 비상장 회사 둘 다로 존재, 2026-10-20 확인). 상장사가 하나라도
-            # 있으면 그쪽이 사용자가 말하려던 회사일 가능성이 압도적으로 높아 그쪽만 돌려준다.
-            # 전부 비상장이면(토스처럼 유일한 비상장 대형사) 기존처럼 전체를 돌려준다.
+            # 이름이 같은 비상장 회사가 따로 등록된 경우가 있다(예: "카카오"가 상장사
+            # 035720과 비상장 회사 둘 다로 존재) - 상장사가 있으면 그쪽만, 전부 비상장이면
+            # (토스처럼) 전체를 돌려준다.
             listed = [c for c in exact if c.stock_code]
             return (listed or exact)[:limit]
         return [c for c in index if any(w and w in _norm(c.corp_name) for w in wanted)][:limit]

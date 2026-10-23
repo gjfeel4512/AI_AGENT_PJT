@@ -21,9 +21,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "claude-sonnet-4-5"
 
-# Nova는 답변 텍스트 안에 <thinking>...</thinking>로 자기 추론을 그대로 섞어서 내놓을 때가 있다
-# (별도 content 블록이 아니라 text 블록 안에 문자 그대로 들어있음) - 사용자에게 노출되면
-# 디버그성 텍스트로 보이니 최종 답변 조립 시 걸러낸다.
+# Nova가 text 블록 안에 <thinking>...</thinking>를 그대로 섞어 낼 때가 있어 답변 조립 시 제거
 _THINKING_TAG_RE = re.compile(r"<thinking>.*?</thinking>\s*", re.DOTALL)
 
 SYSTEM_PROMPT = """너는 '재무 Agent'다. DART 사업보고서의 재무 데이터를 근거로 기업의 재무 수치를 조회·계산·비교해서 설명한다.
@@ -57,9 +55,7 @@ class AgentResult:
     sources: list[dict] = field(default_factory=list)
     turns: int = 0
     finished: bool = True
-    # 이번 질문까지 포함한 전체 메시지 기록 - CLI 대화형 모드와 HTTP /ask(agent/api.py) 둘 다
-    # 다음 ask() 호출의 history로 그대로 넘겨서 대화를 이어간다(서버는 세션을 안 들고 있음).
-    messages: list[dict] = field(default_factory=list)
+    messages: list[dict] = field(default_factory=list)  # 다음 ask() 호출의 history로 그대로 넘겨 대화를 이어감
 
 
 class FinancialAgent:
@@ -75,29 +71,18 @@ class FinancialAgent:
         self._llm = llm
         self.dart = dart
         self.provider = os.environ.get("LLM_PROVIDER", "anthropic")
-        # ollama(로컬 무료 LLM)는 더이상 안 씀 (2026-10-13~) - AWS Bedrock Nova로 통일.
-        # if self.provider == "ollama":
-        #     self.model = model or os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
         if self.provider == "bedrock":
             self.model = model or os.environ.get("BEDROCK_MODEL_ID", "us.amazon.nova-lite-v1:0")
         else:
             self.model = model or os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL)
         self.max_turns = max_turns
-        # 로컬 CPU 모델은 질문이 복잡해지면 턴당 수십초~분이 걸려서, 턴 횟수만으론
-        # "오래 걸리고 있다"는 걸 못 잡는다 — 전체 실행시간도 같이 예산으로 둔다.
-        self.max_seconds = float(os.environ.get("AGENT_MAX_SECONDS", max_seconds))
-        # 한 턴 안에서 모델이 도구를 몇 번 부르는지는 턴 횟수 제한과 별개 문제다 —
-        # 로컬 모델이 같은 도구를 한 턴에 수십 번 중복 호출하는 걸 봤어서 따로 막아둔다.
+        self.max_seconds = float(os.environ.get("AGENT_MAX_SECONDS", max_seconds))  # 턴 수와 별개로 전체 시간도 예산으로 둠
+        # 한 턴 안에서 같은 도구를 과도하게 반복 호출하는 걸 막는 별도 상한 (턴 횟수 제한과 무관)
         self.max_tool_calls_per_turn = int(os.environ.get("AGENT_MAX_TOOL_CALLS_PER_TURN", max_tool_calls_per_turn))
 
     # 실제 실행 때만 SDK/서버 연결이 필요하도록 늦게 만든다 (테스트에서는 가짜를 주입)
     def _get_llm(self):
         if self._llm is None:
-            # ollama(로컬 무료 LLM)는 더이상 안 씀 (2026-10-13~) - AWS Bedrock Nova로 통일.
-            # if self.provider == "ollama":
-            #     from agent.llm_ollama import OllamaLLM
-            #
-            #     self._llm = OllamaLLM(model=self.model)
             if self.provider == "bedrock":
                 from agent.llm_bedrock import BedrockLLM
 
@@ -122,8 +107,7 @@ class FinancialAgent:
         return result
 
     def _log_summary(self, question: str, result: AgentResult, elapsed_s: float) -> None:
-        # ai_agent 커리큘럼의 트레이싱 아이디어를 LangSmith 같은 외부 서비스 없이 구현한 버전 -
-        # Fargate에선 stdout이 그대로 로그라서, 구조화 JSON 한 줄이면 kubectl logs로 바로 분석 가능.
+        # Fargate는 stdout이 로그다 - 구조화 JSON 한 줄이면 kubectl logs로 바로 분석 가능.
         logger.info(json.dumps({
             "event": "agent_ask",
             "provider": self.provider,
@@ -141,17 +125,13 @@ class FinancialAgent:
         system = SYSTEM_PROMPT.format(today=date.today().isoformat())
         messages: list[dict] = [*history, {"role": "user", "content": question}]
         result = AgentResult(answer="")
-        # result.messages와 messages는 같은 리스트 객체를 가리킨다 - 아래에서 append할 때마다
-        # result.messages도 자동으로 최신 상태가 되므로, 각 return 지점마다 따로 대입할 필요 없다.
-        result.messages = messages
+        result.messages = messages  # 같은 리스트 객체 공유 - append할 때마다 자동으로 최신 상태 유지
 
         for turn in range(1, self.max_turns + 1):
             if time.monotonic() - started_at > self.max_seconds:
                 result.finished = False
                 result.answer = f"실행 시간이 {self.max_seconds:.0f}초를 넘어 답변을 끝내지 못했습니다. 질문을 더 구체적으로 나눠서 다시 물어봐 주세요."
-                # 실패한 시도를 history에 남기지 않는다 - 중간에 끊긴 tool_use/tool_result
-                # 턴이 끝(user 역할)에 남으면 다음 질문을 또 user로 붙일 때 Claude API가
-                # "assistant/user가 번갈아야 한다" 규칙을 어겨 에러가 난다.
+                # 끊긴 tool_use/tool_result가 history에 남으면 다음 호출에서 role 교대 규칙을 어김
                 result.messages = list(history)
                 return result
             result.turns = turn
@@ -161,10 +141,7 @@ class FinancialAgent:
             if response.stop_reason != "tool_use":
                 text = "".join(b.text for b in response.content if b.type == "text")
                 result.answer = _THINKING_TAG_RE.sub("", text).strip()
-                # history로 다음 질문에 이어줄 수 있도록, 최종 답변도 assistant 턴으로 남긴다
-                # (지금까지는 도구 호출 중간 턴만 쌓이고 마지막 답변은 안 남아서, 다음 ask() 때
-                # 모델이 "자기가 방금 뭐라고 답했는지" 모르는 상태로 이어지는 버그였다).
-                messages.append({"role": "assistant", "content": response.content})
+                messages.append({"role": "assistant", "content": response.content})  # 최종 답변도 history에 남김
                 return result
 
             messages.append({"role": "assistant", "content": response.content})

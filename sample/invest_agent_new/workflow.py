@@ -140,9 +140,7 @@ def build_graph(onto,llm,model,*,today=None,route_fn=None,analysis_fn=None,quote
     def financial_execute(state):
         task=state['current']
         if financial_executor is None:
-            # 실행기를 안 넘기면(대부분의 테스트, 또는 호출부에서 의도적으로 뺀 경우) 예전처럼
-            # 미연결로 남긴다 - api_execute가 quote_executor/history_executor 없을 때 실행을
-            # 건너뛰는 것과 같은 패턴.
+            # quote_executor/history_executor와 같은 패턴 - 실행기를 안 넘기면 미연결로 남긴다
             result={'status':'not_connected','answer':'재무제표 담당은 아직 연결되지 않았습니다.',
                     'dependency_statuses':{dep:state['results'][dep]['status'] for dep in task.depends_on}}
         else:

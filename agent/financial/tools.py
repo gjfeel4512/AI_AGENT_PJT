@@ -155,10 +155,9 @@ def _resolve_company(client: FinancialClient, company: str):
     """기업 하나로 확정하고, 못 하면 (None, 오류 dict)를 돌려준다."""
     examples = GROUP_HINTS.get((company or "").strip())
     if examples:
-        # "삼성"/"현대" 같은 그룹명은 DART에 그 자체로 등록된(대개 무관하거나 엉뚱한) 회사로
-        # 조용히 잘못 매칭되기 쉽다(2026-10-20 확인: "삼성"이 삼성전자가 아닌 무관한 비상장
-        # 회사 1곳으로 "확정"돼버림) - find_company를 부르기도 전에 대표 계열사 예시를 보여주고
-        # 정확한 기업명으로 다시 묻게 한다.
+        # "삼성"/"현대" 같은 그룹명은 DART에 그 자체로 등록된 무관한 회사로 조용히 잘못
+        # 매칭되기 쉽다 - find_company를 부르기도 전에 대표 계열사 예시를 보여주고 정확한
+        # 기업명으로 다시 묻게 한다.
         return None, {
             "error": f"'{company}'{_topic_particle(company)} 그룹명이라 특정 기업을 바로 확정할 수 없습니다.",
             "hint": f"정확한 기업명으로 다시 질문하세요. 예: {', '.join(examples)}",
@@ -190,7 +189,7 @@ def _ever_filed_periodic_report(client: FinancialClient, corp_code: str) -> bool
     """사업보고서/반기보고서/분기보고서(DART 공시 카테고리 'A' 정기공시)를 한 번이라도 낸 적 있는지.
     없으면 감사보고서(외부감사관련, 카테고리 'F')만 내는 비상장사일 가능성이 높다 - 이 경우
     fnlttSinglAcnt.json(사업/반기/분기보고서 기준)엔 그 회사 데이터가 영원히 없으므로, bsns_year를
-    바꿔 재시도해도 결과가 같다. 2026-10-20 실제 사례(펜타시스템테크놀러지)로 확인."""
+    바꿔 재시도해도 결과가 같다."""
     filings = client.search_filings(
         corp_code=corp_code, bgn_de="19990101", end_de=date.today().strftime("%Y%m%d"), pblntf_ty="A",
     )
