@@ -67,7 +67,7 @@ resource "aws_iam_role_policy" "github_actions_ecr_push" {
           "ecr:UploadLayerPart",
           "ecr:CompleteLayerUpload",
         ]
-        Resource = var.ecr_repository_arn
+        Resource = var.ecr_repository_arns
       }
     ]
   })

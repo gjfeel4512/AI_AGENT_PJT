@@ -85,10 +85,14 @@ module "cicd" {
   project_name = var.project_name
   environment  = var.environment
 
-  github_repo        = var.github_repo
-  github_owner_id    = var.github_owner_id
-  github_repo_id     = var.github_repo_id
-  ecr_repository_arn = module.agent_service.ecr_repository_arn
+  github_repo      = var.github_repo
+  github_owner_id  = var.github_owner_id
+  github_repo_id   = var.github_repo_id
+  ecr_repository_arns = [
+    module.agent_service.ecr_repository_arn,
+    module.supervisor_service.ecr_repository_arn,
+    aws_ecr_repository.report_agent.arn,
+  ]
 }
 
 # 세호님(보고서 Agent, agents/ai_report_agent/finance_agent/) 전용 ECR - 본인 이미지가

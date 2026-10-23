@@ -27,7 +27,7 @@ variable "github_repo_id" {
   type        = string
 }
 
-variable "ecr_repository_arn" {
-  description = "이 역할이 push 가능한 ECR 리포지토리 ARN (agent-service 모듈 출력)"
-  type        = string
+variable "ecr_repository_arns" {
+  description = "이 역할이 push 가능한 ECR 리포지토리 ARN 목록 (agent/supervisor/report-agent 3개)"
+  type        = list(string)
 }
