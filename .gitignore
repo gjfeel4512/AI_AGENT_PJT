@@ -31,3 +31,10 @@ __pycache__/
 # Agent 로컬 캐시 / 테스트 캐시
 .cache/
 .pytest_cache/
+
+# Local QA runs, screenshots, port-forward logs and kubeconfig
+.qa*/
+
+# Local infrastructure access and deployment notes
+/docs/infra_access_request_20261022.md
+/docs/infra_test_preflight_20261022.md
