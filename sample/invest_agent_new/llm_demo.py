@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 
 from ontology import load
 from workflow import build_graph
+from report_client import make_report_executor
 from relations import format_routes
 from master.bootstrap import initialize_masters
 from master.auth_kis import KisAuth
@@ -45,6 +46,12 @@ def ask_financial_agent(task, prior_turns):
                              json={'question': task.question, 'history': history}, timeout=120)
     response.raise_for_status()
     return response.json()['answer']
+
+
+# 보고서 Agent(세호님 팀)의 /integration/reports. api.py와 동일하게
+# report_client.make_report_executor로 연결한다(종목코드·기준일은 ontology에서 직접 파싱).
+REPORT_AGENT_URL = os.getenv('REPORT_AGENT_URL')
+REPORT_AGENT_WRITER = os.getenv('REPORT_AGENT_WRITER', 'template')
 
 
 def main():
@@ -116,6 +123,8 @@ def run_question(root, question, model, *, startup=None, auth=None, execute_quot
         history_runner = (lambda task, prepared: execute_history(task,onto,prepared,auth=auth)) if execute_quotes else None
         graph = build_graph(onto, llm, model, today=today, quote_executor=runner,
                             history_executor=history_runner, financial_executor=ask_financial_agent,
+                            report_executor=make_report_executor(REPORT_AGENT_URL, onto, today,
+                                                                 writer=REPORT_AGENT_WRITER),
                             market_time=market_time, models={
                                 'router':os.getenv('BEDROCK_ROUTER_MODEL_ID',model),
                                 'api_analyzer':os.getenv('BEDROCK_API_MODEL_ID',model),
