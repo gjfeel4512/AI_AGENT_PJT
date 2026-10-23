@@ -112,5 +112,23 @@ document.getElementById('form').addEventListener('submit',async event=>{
 function updateViewport(){const viewport=window.visualViewport;document.documentElement.style.setProperty('--app-height',`${viewport?viewport.height:window.innerHeight}px`);document.documentElement.style.setProperty('--keyboard-inset','0px');}
 window.visualViewport?.addEventListener('resize',updateViewport);window.addEventListener('resize',()=>{updateViewport();setSlide(slide);});
 back.addEventListener('click',()=>{newMessage.hidden=true;});
-updateViewport();setSlide(0);
+
+// 메인 화면 지수 캐러셀(코스피/코스닥/코스피200) - fetchIndices()가 실패해도 빈 배열을 돌려주므로
+// 카드는 그대로 "미연결" placeholder를 유지한다(index.html과 index_quotes.py 둘 다 같은 3개 순서).
+async function loadIndices(){
+ const cards=document.querySelectorAll('#track .card');
+ const items=await fetchIndices();
+ items.forEach((item,i)=>{
+  const card=cards[i];if(!card||!item||item.error)return;
+  const value=Number(item.value),change=Number(item.change),rate=Number(item.change_rate);
+  if(!Number.isFinite(value)||!Number.isFinite(change)||!Number.isFinite(rate))return;
+  const valueEl=card.querySelector('.value'),changeEl=card.querySelector('.change');
+  valueEl.textContent=value.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const sign=change>0?'+':'';
+  changeEl.textContent=`${sign}${change.toFixed(2)} (${sign}${rate.toFixed(2)}%)`;
+  changeEl.classList.toggle('up',change>0);changeEl.classList.toggle('down',change<0);
+ });
+}
+
+updateViewport();setSlide(0);loadIndices();
 if(location.hash==='#history'){renderHistory();openHistory();}

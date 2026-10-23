@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from ontology import load
 from workflow import build_graph
 from report_client import make_report_executor
+from index_quotes import fetch_all_indices
 from datetime import datetime, timedelta, timezone, date
 from master.bootstrap import initialize_masters
 from master.auth_kis import KisAuth
@@ -104,6 +105,12 @@ class AskResponse(BaseModel):
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/indices")
+def indices() -> dict:
+    # 메인 화면 캐러셀용 - 자연어 질문 라우팅을 거치지 않는 고정 조회라 /ask와 별도 경로.
+    return {"indices": fetch_all_indices(auth=_state["auth"])}
 
 
 @app.post("/ask", response_model=AskResponse)

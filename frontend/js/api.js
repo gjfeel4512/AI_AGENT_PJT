@@ -17,3 +17,17 @@ async function askAgent(question, history = [], requestId) {
   if (result.reports!==undefined&&!Array.isArray(result.reports)) throw new Error('리포트 응답 형식이 올바르지 않습니다.');
   return result;
 }
+
+// 메인 화면 지수 캐러셀용. 실패해도 예외를 던지지 않고 빈 배열을 돌려준다 - 지수 조회 실패가
+// 채팅 기능 전체를 막으면 안 된다(agent-api의 /ui처럼 Supervisor가 아닌 origin에서 열렸을 때도 포함).
+async function fetchIndices() {
+  if (location.protocol === 'file:') return [];
+  try {
+    const response = await fetch('/indices');
+    if (!response.ok) return [];
+    const result = await response.json();
+    return Array.isArray(result.indices) ? result.indices : [];
+  } catch (err) {
+    return [];
+  }
+}
