@@ -24,6 +24,19 @@ class Financial(StrictModel):
     quarter: int = Field(ge=1, le=4)
     period: Literal['분기', '누적']
 
+class MarketObservation(StrictModel):
+    metric: str
+    value: Decimal = Field(allow_inf_nan=False)
+    unit: str
+    observed_at: datetime
+
+    @model_validator(mode='after')
+    def aware(self):
+        if self.observed_at.tzinfo is None:
+            raise ValueError('시장 관측 시각에는 시간대가 필요합니다')
+        return self
+
+
 class Evidence(StrictModel):
     source_id: str
     company_code: str
@@ -37,6 +50,7 @@ class Evidence(StrictModel):
     content: str
     event_id: str
     financial: Financial | None = None
+    market: MarketObservation | None = None
     published_precision: Literal['datetime', 'date'] = 'datetime'
     provider: str = 'sample'
     earnings_status: Literal['preliminary', 'announced'] | None = None
@@ -196,6 +210,7 @@ class Report(StrictModel):
     uncertainties: list[str]
     sources: list[Evidence]
     financial_history_sources: list[Evidence] = Field(default_factory=list)
+    supplied_sources: list[Evidence] = Field(default_factory=list)
     execution: Execution
     analysis_status: AnalysisStatus | None = None
     requested_sections: list[Literal['financials', 'issues', 'positives', 'risks']] | None = None
@@ -207,6 +222,12 @@ class Report(StrictModel):
 
     @model_validator(mode='after')
     def source_links(self):
+        supplied = self.supplied_sources
+        if len(supplied)>130 or len({s.source_id for s in supplied})!=len(supplied):
+            raise ValueError('선행 자료 수 또는 중복 오류')
+        if any(s.company_code!=self.company_code or s.published_at.astimezone(KST).date()>self.as_of
+               or (s.market and s.market.observed_at.astimezone(KST).date()>self.as_of) for s in supplied):
+            raise ValueError('선행 자료 기업·기준일 오류')
         history = self.financial_history_sources
         if len(history) > 30 or len({s.source_id for s in history}) != len(history):
             raise ValueError('연간 재무자료 수 또는 중복 오류')

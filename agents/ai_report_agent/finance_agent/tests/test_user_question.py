@@ -39,3 +39,26 @@ def test_graph_preserves_question_in_research_context(tmp_path):
     question='실적과 위험 요인을 비교해 주세요.'
     run(ServiceRequest(company='900001',as_of='2026-10-06',prompt=question),tmp_path,model=model,limits=Limits())
     assert model.context['user_question']==question
+
+import pytest
+
+@pytest.mark.parametrize('name',['sk하이닉스','sk 하이닉스','SK  하이닉스','SK\t하이닉스','SK 하 이 닉 스'])
+def test_company_spacing_is_accepted_without_changing_original_question(name):
+    from app.request_planner import plan
+    prompt=name+' 리포트 작성해주세요'
+    result=plan(ServiceRequest(company='000660',as_of='2026-10-23',prompt=prompt))
+    assert result.company=='000660' and result.prompt==prompt and result.focus==[]
+
+
+def test_spaced_company_input_and_explicit_scope_remain_valid():
+    from app.request_planner import plan
+    result=plan(ServiceRequest(company='SK 하이닉스',as_of='2026-10-23',
+                               prompt='sk 하이닉스 실적만 리포트 작성해주세요'))
+    assert result.company=='000660' and result.focus==['financials']
+
+
+@pytest.mark.parametrize('prompt',['삼성 전자 리포트 작성해주세요','sk 하이닉스와 삼성 전자 리포트 작성해주세요'])
+def test_spacing_does_not_disable_mismatched_or_multiple_company_checks(prompt):
+    from app.request_planner import plan
+    with pytest.raises(ValueError,match='한 기업'):
+        plan(ServiceRequest(company='000660',as_of='2026-10-23',prompt=prompt))

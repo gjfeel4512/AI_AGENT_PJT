@@ -5,7 +5,7 @@ from .http_client import HttpClient
 from .earnings import OfficialEarnings
 
 class LiveProvider:
-    def __init__(self, transport=None):
+    def __init__(self, transport=None, upstream=()):
         # live에서 새 리포트 생성은 새 조회다. 기업코드의 명시적 일일 캐시만 유지한다.
         self.transport = transport or HttpClient(limits=DataLimits.from_env().model_copy(update={'cache_ttl': 0}))
         self.earnings = OfficialEarnings(self.transport)
@@ -16,6 +16,14 @@ class LiveProvider:
             self.news = NaverNews(required('FINANCE_NAVER_CLIENT_ID'), required('FINANCE_NAVER_CLIENT_SECRET'), self.transport)
         self.team_finance_url = os.environ.get('FINANCE_TEAM_AGENT_URL')
         self.team_financial_cache = {}
+        from .supplied_data import to_evidence
+        self.supplied = to_evidence(upstream)
+        self.supplied_period_cache={}
+        for result in upstream:
+            if result.note:
+                self.dart.warnings.append('선행 '+result.service+' 자료: '+result.note)
+            if result.status not in ('ok','partial'):
+                self.dart.warnings.append('선행 '+result.service+' 상태 '+result.status+': 누락 자료만 조회하여 보완')
         self.company = None
         self.analysis = False
         self.business_queries = []
@@ -62,7 +70,7 @@ class LiveProvider:
                 return [enriched.get(d.source_id,d) for d in documents]
             return documents
         if kind == 'disclosure':
-            documents = []
+            documents = [d for d in self.supplied if d.market][:5]
             try:
                 documents += self.earnings.fetch(self.company, request)
             except (OSError, ValueError):
@@ -78,7 +86,51 @@ class LiveProvider:
             cache_key = (code, request.as_of)
             if cache_key not in self.team_financial_cache:
                 from .annual_history import collect
-                self.team_financial_cache[cache_key] = collect(self.dart, self.company, request)
+                self.team_financial_cache[cache_key] = collect(self.dart, self.company, request, supplied=self.supplied)
+            supplied_financials=[d for d in self.supplied if d.financial]
+            if supplied_financials:
+                # History contains supplied values first and only missing cells filled.
+                combined={}
+                for d in [*self.team_financial_cache[cache_key],*supplied_financials]:
+                    f=d.financial
+                    combined[(f.year,f.quarter,f.basis,f.period,f.metric)]=d
+                docs=list(combined.values())
+                latest=max((d.financial.year,d.financial.quarter) for d in docs)
+                year=latest[0]-(target=='previous_year')
+                selected=[d for d in docs if (d.financial.year,d.financial.quarter)==(year,latest[1])]
+                # Annual gaps were filled in collect(). For supplied interim periods,
+                # fill only missing metrics at the exact same basis and period.
+                if latest[1]!=4:
+                    from .dart import financial_rows
+                    from .harness import LimitExceeded
+                    from .http_client import ProviderError
+                    bases={(d.financial.basis,d.financial.period) for d in supplied_financials
+                           if (d.financial.year,d.financial.quarter)==latest}
+                    for basis, period in bases:
+                        existing={d.financial.metric for d in selected if d.financial.basis==basis and d.financial.period==period}
+                        missing={'매출액','영업이익','당기순이익'}-existing
+                        if not missing: continue
+                        if period!='분기':
+                            self.dart.warnings.append('선행 누적 실적은 분기 계정과 혼합하지 않음: 누락 누적 값 미확보')
+                            continue
+                        period_key=(code,request.as_of,year,latest[1],basis)
+                        if period_key not in self.supplied_period_cache:
+                            try:
+                                raw=self.dart.json('fnlttSinglAcntAll.json',corp_code=self.company['corp_code'],
+                                    bsns_year=year,reprt_code={1:'11013',2:'11012',3:'11014'}[latest[1]],
+                                    fs_div='CFS' if basis=='연결' else 'OFS').get('list',[])
+                                # Financial comparison uses quarterly IS values, not cumulative totals.
+                                raw=[row for row in raw if row.get('fs_div','CFS' if basis=='연결' else 'OFS')==('CFS' if basis=='연결' else 'OFS')
+                                     and str(row.get('bsns_year',year))==str(year)
+                                     and row.get('reprt_code',{1:'11013',2:'11012',3:'11014'}[latest[1]])=={1:'11013',2:'11012',3:'11014'}[latest[1]]]
+                                self.supplied_period_cache[period_key]=financial_rows(raw,request,code,year,latest[1],basis)
+                            except (ProviderError,LimitExceeded,ValueError):
+                                self.supplied_period_cache[period_key]=[]
+                                self.dart.warnings.append('선행 분기 실적의 누락 계정 조회 불완전')
+                        selected += [d for d in self.supplied_period_cache[period_key]
+                                     if d.financial.year==year and d.financial.metric in missing
+                                     and d.financial.period=='분기']
+                return selected
             documents = self.dart.financials(self.company, request, target)
             return documents
         raise ValueError('알 수 없는 자료 종류')
@@ -141,3 +193,6 @@ class LiveProvider:
 
     def financial_history_sources(self, code, as_of):
         return self.team_financial_cache.get((code, as_of), [])
+
+    def supplied_report_sources(self):
+        return self.supplied

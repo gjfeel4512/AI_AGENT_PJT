@@ -1,0 +1,91 @@
+# Isolated tests in the existing Fargate namespace. No Ingress or public ALB.
+# Replace both TEST_IMAGE tags with separately built immutable image tags/digests.
+# An administrator must provision report-agent-test-runtime first:
+# FINANCE_DART_API_KEY and FINANCE_TEAM_DATABASE_URL (report_reader only).
+# Optional: FINANCE_NAVER_CLIENT_ID / FINANCE_NAVER_CLIENT_SECRET.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report-agent-test
+  namespace: agent
+  labels: {test-suite: report-integration}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: report-agent-test}}
+  template:
+    metadata: {labels: {app: report-agent-test, test-suite: report-integration}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: report
+          image: REPORT_TEST_IMAGE
+          ports: [{containerPort: 8000}]
+          envFrom: [{secretRef: {name: report-agent-test-runtime}}]
+          env:
+            - {name: FINANCE_ENABLE_PAID_SERVICE, value: "0"}
+            - {name: FINANCE_MAX_SECONDS, value: "180"}
+            - {name: FINANCE_DATA_HTTP_CALLS, value: "30"}
+          resources:
+            requests: {cpu: "500m", memory: "1Gi"}
+            limits: {cpu: "500m", memory: "2Gi"}
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 30
+          volumeMounts:
+            - {name: outputs, mountPath: /app/outputs}
+            - {name: http-cache, mountPath: /app/data/cache}
+      volumes:
+        - {name: outputs, emptyDir: {}}
+        - {name: http-cache, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: report-agent-test, namespace: agent, labels: {test-suite: report-integration}}
+spec:
+  type: ClusterIP
+  selector: {app: report-agent-test}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: supervisor-report-test, namespace: agent, labels: {test-suite: report-integration}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: supervisor-report-test}}
+  template:
+    metadata: {labels: {app: supervisor-report-test, test-suite: report-integration}}
+    spec:
+      serviceAccountName: supervisor-service
+      containers:
+        - name: supervisor
+          image: SUPERVISOR_TEST_IMAGE
+          ports: [{containerPort: 8020}]
+          env:
+            - {name: BEDROCK_REGION, value: us-west-1}
+            - {name: BEDROCK_MODEL_ID, value: us.anthropic.claude-haiku-5-5}
+            - name: KIS_CREDENTIALS_SECRET_ARN
+              value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-kis-credentials-w4NO1C
+            - {name: FINANCE_TEAM_AGENT_URL, value: "http://agent-api.agent.svc.cluster.local:8000"}
+            - {name: REPORT_AGENT_URL, value: "http://report-agent-test.agent.svc.cluster.local:8000"}
+            - {name: REPORT_AGENT_WRITER, value: template}
+          resources:
+            requests: {cpu: "500m", memory: "1Gi"}
+            limits: {cpu: "500m", memory: "2Gi"}
+          readinessProbe:
+            httpGet: {path: /health, port: 8020}
+            initialDelaySeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            httpGet: {path: /health, port: 8020}
+            initialDelaySeconds: 120
+---
+apiVersion: v1
+kind: Service
+metadata: {name: supervisor-report-test, namespace: agent, labels: {test-suite: report-integration}}
+spec:
+  type: ClusterIP
+  selector: {app: supervisor-report-test}
+  ports: [{port: 8020, targetPort: 8020}]

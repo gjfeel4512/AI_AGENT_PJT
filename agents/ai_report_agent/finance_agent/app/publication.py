@@ -73,7 +73,7 @@ def customer_report(report):
     report = Report.model_validate_json(report.model_dump_json())
     reviewed = _reviewed_claims(report)
     analytical = any(reviewed.values())
-    has_financials = bool(report.financial_history_sources or report.financials or any(i.status == 'confirmed' for i in report.indicators))
+    has_financials = bool(report.supplied_sources or report.financial_history_sources or report.financials or any(i.status == 'confirmed' for i in report.indicators))
     demo = report.execution.mode in ('mock','replay')
     kind = 'analysis' if analytical and not demo else 'financial_summary' if has_financials else 'withheld'
     publication = dict(status='ready' if kind=='analysis' and report.editorial.get('status')=='approved' else 'limited' if kind=='analysis' or has_financials else 'withheld',
@@ -142,10 +142,13 @@ def customer_report(report):
     result = dict(company_name=report.company_name,company_code=report.company_code,as_of=str(report.as_of),
                   summary=summary,**sections,financials=[c.model_dump(mode='json') for c in report.financials],
                   indicators=indicators,financial_history=financial_history(report),limitations=limitations,watch_items=follow_up)
+    result['market_data']=[dict(**s.market.model_dump(mode='json'),source_ids=[s.source_id])
+                           for s in report.supplied_sources if s.market]
     used = {sid for c in [*summary,*sections['issues'],*sections['positives'],*sections['risks'],
                          *result['financials'],*indicators] for sid in c['source_ids']}
     used.update(sid for row in result['financial_history'] for value in row['values'] for sid in value['source_ids'])
-    all_sources = {s.source_id:s for s in [*report.financial_history_sources, *report.sources]}
+    used.update(s.source_id for s in report.supplied_sources)
+    all_sources = {s.source_id:s for s in [*report.financial_history_sources, *report.sources, *report.supplied_sources]}
     if any(s.provider == 'team-finance-agent' and s.source_id in used for s in all_sources.values()):
         limitations.append('팀 재무 Agent의 연간 자료는 원 공시 공개일이 응답에 없어 기준일 당시 이용 가능 여부를 확인하지 못했습니다.')
     result['sources']=[dict(source_id=s.source_id,title=s.title,url=str(s.url),
@@ -180,6 +183,10 @@ def customer_markdown(delivery):
             values = {v['metric']:v for v in row['values']}
             cells = [_number(values[m]['value']) + ' (' + ', '.join(values[m]['source_ids']) + ')' if m in values else '미확보' for m in ('매출액','영업이익','당기순이익')]
             lines.append('| ' + str(row['year']) + ' · ' + row['basis'] + ' | ' + ' | '.join(cells) + ' |')
+    if report.get('market_data'):
+        lines += ['', '## 전달받은 시장 자료', '']
+        for item in report['market_data']:
+            lines.append('- '+item['metric']+': '+str(item['value'])+item['unit']+' · 관측 '+item['observed_at']+' · 출처 '+', '.join(item['source_ids']))
     for key,title in [('limitations','분석 범위와 자료 한계'),('watch_items','다음에 확인할 변화')]:
         if report[key]: lines += ['','## '+title,'']+['- '+x for x in report[key]]
     lines += ['','## 출처','']

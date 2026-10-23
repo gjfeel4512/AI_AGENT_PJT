@@ -99,8 +99,12 @@ def markdown(report):
                 lines += ['- Python 계산 참조: '+', '.join(support.calculation_source_ids), '']
     for title, items in [('앞으로 확인할 사항', report.watch_items), ('자료 부족과 불확실성', report.uncertainties)]:
         lines += ['', f'## {title}', ''] + [f'- {x}' for x in items]
+    lines += ['', '## 전달받은 시장 자료', '']
+    for source in report.supplied_sources:
+        if source.market:
+            lines.append('- '+source.content+' ['+source.source_id+']')
     lines += ['', '## 출처 목록', '']
-    for d in report.sources:
+    for d in {d.source_id:d for d in [*report.sources,*report.supplied_sources]}.values():
         published = str(d.published_at.date()) + ' (날짜만 제공)' if d.published_precision == 'date' else d.published_at.isoformat()
         lines += [f'- {d.source_id}: [{d.title}]({d.url}) — 발표 {published}, 사건 {d.event_date or "미상"}, 수집 {d.collected_at.isoformat()}, 확보 범위 {d.coverage}, 제공자 {d.provider}']
     lines += ['', '## 실행 요약', '', '```json', json.dumps(report.execution.model_dump(), ensure_ascii=False, indent=2), '```', '',

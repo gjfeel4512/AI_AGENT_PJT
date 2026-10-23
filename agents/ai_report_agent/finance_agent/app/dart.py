@@ -31,7 +31,8 @@ def financial_rows(rows, request, code, year, quarter, basis):
     documents = []
     for metric, ids, names in [
         ('매출액', {'ifrs-full_Revenue'}, {'매출액', '수익(매출액)', '영업수익'}),
-        ('영업이익', {'dart_OperatingIncomeLoss'}, {'영업이익', '영업이익(손실)'})]:
+        ('영업이익', {'dart_OperatingIncomeLoss'}, {'영업이익', '영업이익(손실)'}),
+        ('당기순이익', {'ifrs-full_ProfitLoss'}, {'당기순이익', '당기순이익(손실)', '연결당기순이익'})]:
         matches = [r for r in rows if r.get('sj_div') in ('IS', 'CIS') and
                    (r.get('account_id') in ids or r.get('account_nm', '').replace(' ', '') in names)]
         matches.sort(key=lambda r: (r.get('account_id') not in ids, r.get('sj_div') != 'IS'))

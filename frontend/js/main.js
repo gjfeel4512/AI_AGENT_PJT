@@ -36,7 +36,7 @@ function renderHistory(){
  if(!conversations.length){const empty=document.createElement('p');empty.className='history-empty';empty.textContent='아직 대화가 없어요. 메인에서 첫 질문을 입력해 보세요.';list.append(empty);}
  conversations.slice().reverse().forEach(c=>{const button=document.createElement('button');button.className='history-item';const title=document.createElement('span');title.className='history-title';title.textContent=c.title;const date=document.createElement('span');date.className='history-date';date.textContent=new Date(c.created).toLocaleString('ko-KR');button.append(title,date);button.onclick=()=>{
  if(busy)return;
- activeConversation=c;messages.replaceChildren();c.messages.forEach(m=>renderMessage(m));
+ activeConversation=c;messages.replaceChildren();c.messages.forEach(m=>renderMessage(m));if(c.pending)renderMessage({role:'assistant',text:'화면을 닫기 전 요청의 완료 여부를 확인하지 못했습니다.',error:true,request:c.pending});
  closeHistory(true);menu.hidden=true;document.getElementById('home').hidden=true;messages.hidden=false;back.hidden=false;input.placeholder='이어서 물어보세요';bottom();
  };const row=document.createElement('div');row.className='history-row';const remove=document.createElement('button');remove.className='delete-history';remove.setAttribute('aria-label',`${c.title} 대화 삭제`);remove.title='대화 삭제';remove.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';remove.onclick=()=>{conversations=conversations.filter(item=>item.id!==c.id);if(activeConversation?.id===c.id)activeConversation=null;saveHistory();renderHistory();const next=document.querySelector('.delete-history');(next||document.getElementById('close-history')).focus();};row.append(button,remove);list.append(row);});
 }
@@ -71,32 +71,43 @@ function renderMessage(message,target){
  el.replaceChildren();
  const text=document.createElement('div');text.className='answer-text';text.textContent=message.text;el.append(text);
  if(message.error)el.classList.add('error');
- if(message.finished===false){const warning=document.createElement('p');warning.className='answer-warning';warning.textContent='처리가 완료되지 않았습니다. 답변과 출처를 확인해 주세요.';el.append(warning);}
+ if(message.finished===false){const warning=document.createElement('p');warning.className='answer-warning';warning.textContent='처리 상태를 확인해야 합니다. 아래 안내를 확인해 주세요.';el.append(warning);}
  const sources=document.createElement('div');sources.className='sources';
  for(const source of message.sources||[]){if(typeof source.url!=='string')continue;let url;try{url=new URL(source.url);}catch{continue;}if(!['https:','http:'].includes(url.protocol))continue;const link=document.createElement('a');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=source.report||source.title||url.hostname;sources.append(link);}
  if(sources.childElementCount)el.append(sources);
+ for(const report of message.reports||[])el.append(ReportUI.render(report));
+ if(message.request&&(message.error||(message.reports||[]).some(r=>['running','unknown'].includes(r.status)))){
+  const check=document.createElement('button');check.className='check-report';check.textContent='같은 요청으로 결과 확인';check.type='button';
+  check.onclick=()=>{if(!busy&&activeConversation)completeRequest(activeConversation,message.request,el,message);};el.append(check);
+ }
+
  return el;
 }
 const newMessage=document.getElementById('new-message');
 newMessage.onclick=bottom;
 messages.addEventListener('scroll',()=>{if(messages.scrollHeight-messages.scrollTop-messages.clientHeight<80)newMessage.hidden=true;});
+async function completeRequest(conversation,request,pending,oldMessage){
+ busy=true;send.disabled=true;pending.className='assistant typing report-loading';pending.textContent='자료 조회 및 분석 중';pending.setAttribute('aria-busy','true');
+ const started=Date.now(),timer=setInterval(()=>{pending.textContent='자료 조회 및 분석 중 · '+Math.floor((Date.now()-started)/1000)+'초';},1000);
+ let answer;
+ try{const data=await askAgent(request.question,request.history,request.id);answer={role:'assistant',text:data.answer,sources:data.sources,finished:data.finished,reports:data.reports||[],request};if(data.finished)conversation.history=data.messages;}
+ catch(error){answer={role:'assistant',text:error.message+' 실행 결과가 불명확하면 아래 버튼으로 같은 요청을 확인하세요.',error:true,request};}
+ finally{clearInterval(timer);}
+ const follow=messages.scrollHeight-messages.scrollTop-messages.clientHeight<100;
+ renderMessage(answer,pending);pending.removeAttribute('aria-busy');
+ if(oldMessage){const i=conversation.messages.indexOf(oldMessage);if(i>=0)conversation.messages[i]=answer;else conversation.messages.push(answer);}else conversation.messages.push(answer);
+ conversation.pending=null;saveHistory();busy=false;send.disabled=false;send.hidden=!input.value.trim();
+ if(!messages.hidden){if(follow)bottom();else newMessage.hidden=false;}
+}
 document.getElementById('form').addEventListener('submit',async event=>{
  event.preventDefault();const question=input.value.trim();if(!question||busy)return;
- busy=true;send.disabled=true;
  if(!activeConversation){activeConversation={id:makeId(),title:question,created:Date.now(),messages:[],history:[]};conversations.push(activeConversation);messages.replaceChildren();}
  const conversation=activeConversation;
- const user={role:'user',text:question};conversation.messages.push(user);renderMessage(user);saveHistory();
+ const user={role:'user',text:question};conversation.messages.push(user);renderMessage(user);
+ const request={id:makeId(),question,history:conversation.history.slice(-20)};conversation.pending=request;saveHistory();
  menu.hidden=true;closeHistory(true);document.getElementById('home').hidden=true;messages.hidden=false;back.hidden=false;
  input.value='';input.style.height='38px';send.hidden=true;updateInputControls();input.placeholder='이어서 질문을 입력하세요';
- const pending=append('assistant typing','응답을 준비하고 있어요');pending.setAttribute('aria-busy','true');bottom();
- let answer;
- // history: 이전 턴까지의 서버 메시지 기록을 그대로 돌려보내 대화를 이어간다(서버는 무상태).
- try{const data=await askAgent(question,conversation.history);answer={role:'assistant',text:data.answer,sources:data.sources,finished:data.finished,turns:data.turns};conversation.history=data.messages;}
- catch(error){answer={role:'assistant',text:error.message,error:true};}
- const follow=messages.scrollHeight-messages.scrollTop-messages.clientHeight<100;
- renderMessage(answer,pending);pending.removeAttribute('aria-busy');conversation.messages.push(answer);saveHistory();
- busy=false;send.disabled=false;send.hidden=!input.value.trim();
- if(!messages.hidden){if(follow)bottom();else newMessage.hidden=false;}
+ const pending=append('assistant','');bottom();await completeRequest(conversation,request,pending);
 });
 function updateViewport(){const viewport=window.visualViewport;document.documentElement.style.setProperty('--app-height',`${viewport?viewport.height:window.innerHeight}px`);document.documentElement.style.setProperty('--keyboard-inset','0px');}
 window.visualViewport?.addEventListener('resize',updateViewport);window.addEventListener('resize',()=>{updateViewport();setSlide(slide);});
