@@ -28,10 +28,9 @@ spec:
               value: us.anthropic.claude-haiku-5-5
             - name: KIS_CREDENTIALS_SECRET_ARN
               value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-kis-credentials-w4NO1C
-            # agent-api가 같은 클러스터 안에 떠있을 때의 ClusterIP DNS. 이 브랜치는 agent-api가
-            # 8000번 포트(main 브랜치는 8010 - 머지 시 같이 맞출 것).
+            # agent-api가 같은 클러스터 안에 떠있을 때의 ClusterIP DNS.
             - name: FINANCE_TEAM_AGENT_URL
-              value: http://agent-api.agent.svc.cluster.local:8000
+              value: http://agent-api.agent.svc.cluster.local:8010
           resources:
             # KIS 마스터 데이터(종목 3900개 등) 로딩 + langgraph 다중 LLM 호출이라
             # agent-api와 동일하게 최소치보다 넉넉히 줌(OOMKilled 방지).

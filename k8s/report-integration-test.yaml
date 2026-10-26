@@ -68,7 +68,7 @@ spec:
             - {name: BEDROCK_MODEL_ID, value: us.anthropic.claude-haiku-5-5}
             - name: KIS_CREDENTIALS_SECRET_ARN
               value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-kis-credentials-w4NO1C
-            - {name: FINANCE_TEAM_AGENT_URL, value: "http://agent-api.agent.svc.cluster.local:8000"}
+            - {name: FINANCE_TEAM_AGENT_URL, value: "http://agent-api.agent.svc.cluster.local:8010"}
             - {name: REPORT_AGENT_URL, value: "http://report-agent-test.agent.svc.cluster.local:8000"}
             - {name: REPORT_AGENT_WRITER, value: template}
           resources:
