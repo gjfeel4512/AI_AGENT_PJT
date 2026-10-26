@@ -1,0 +1,9 @@
+[
+  {"op":"test","path":"/metadata/generation","value":5},
+  {"op":"test","path":"/spec/template/spec/containers/0/image","value":"827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-report-agent@sha256:532300aa214d38289a9f88cebfb7f6a42a057e0bda4e8eb748b4efc5731b2538"},
+  {"op":"test","path":"/spec/template/spec/containers/0/env/5/name","value":"REPORT_AGENT_WRITER"},
+  {"op":"test","path":"/spec/template/spec/containers/0/env/4/name","value":"REPORT_AGENT_URL"},
+  {"op":"remove","path":"/spec/template/spec/containers/0/env/5"},
+  {"op":"remove","path":"/spec/template/spec/containers/0/env/4"},
+  {"op":"replace","path":"/spec/template/spec/containers/0/image","value":"827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-supervisor@sha256:3b8107a2c4a9df3f6924bd6e1aab0780062315f72f6ec88822936d5efe49e6b6"}
+]

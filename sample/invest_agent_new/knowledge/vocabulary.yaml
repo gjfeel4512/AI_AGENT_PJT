@@ -1,0 +1,78 @@
+# KIS 공통 분류 사전. axes=분류 축, values=허용 값, label=표시 이름.
+# planner가 LLM에 제공하고 계획 검사에 사용한다. markets는 API별 시장 코드 매핑이다.
+version: 0.1.0
+axes:
+  target:
+    desc: 조회 대상
+    values:
+      market:
+        label: 시장
+      stock:
+        label: 종목
+      sector:
+        label: 업종 / 지수
+  provides:
+    desc: 제공 정보
+    values:
+      price:
+        label: 시세
+      investor_flow:
+        label: 투자자 매매
+  time:
+    desc: 시간 범위
+    values:
+      realtime:
+        label: 현재 · 장중
+      daily:
+        label: 일별
+      period:
+        label: 기간
+    default: realtime
+  investor_type:
+    desc: 투자자 구분
+    values:
+      foreign:
+        label: 외국인
+      institution:
+        label: 기관
+      individual:
+        label: 개인
+  measure:
+    desc: 측정 방식
+    values:
+      net_buy:
+        label: 순매수
+      buy:
+        label: 매수
+      sell:
+        label: 매도
+      amount:
+        label: 금액
+      volume:
+        label: 수량
+  action:
+    desc: 행동
+    values:
+      inquire:
+        label: 조회
+      order:
+        label: 주문
+    default: inquire
+agents:
+  market:
+    label: 시세 · 투자자 Agent
+markets:
+  KOSPI:
+    label: 코스피
+    codes:
+      kis_market: KSP
+      kis_sector: '0001'
+      kis_market_time: TODO
+      kis_sector_time: TODO
+  KOSDAQ:
+    label: 코스닥
+    codes:
+      kis_market: KSQ
+      kis_sector: '1001'
+      kis_market_time: TODO
+      kis_sector_time: TODO

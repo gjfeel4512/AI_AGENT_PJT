@@ -1,0 +1,9 @@
+[
+  {"op":"test","path":"/metadata/generation","value":4},
+  {"op":"test","path":"/spec/template/spec/containers/0/name","value":"supervisor"},
+  {"op":"test","path":"/spec/template/spec/containers/0/image","value":"827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-supervisor:latest"},
+  {"op":"test","path":"/spec/template/spec/containers/0/env/3/name","value":"FINANCE_TEAM_AGENT_URL"},
+  {"op":"replace","path":"/spec/template/spec/containers/0/image","value":"827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-report-agent@sha256:532300aa214d38289a9f88cebfb7f6a42a057e0bda4e8eb748b4efc5731b2538"},
+  {"op":"add","path":"/spec/template/spec/containers/0/env/-","value":{"name":"REPORT_AGENT_URL","value":"http://report-agent-api.report-agent.svc.cluster.local:8000"}},
+  {"op":"add","path":"/spec/template/spec/containers/0/env/-","value":{"name":"REPORT_AGENT_WRITER","value":"bedrock"}}
+]

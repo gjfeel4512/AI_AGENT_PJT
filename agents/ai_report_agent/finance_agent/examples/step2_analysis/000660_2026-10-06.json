@@ -1,0 +1,475 @@
+{
+  "label": "실제 공개자료·AI 초안",
+  "company_name": "SK하이닉스",
+  "company_code": "000660",
+  "as_of": "2026-10-06",
+  "data_scope": "뉴스 최근 7일, 주요 공시 최근 90일(기준일 포함); 실적은 기준일까지 공개된 최신 기간 및 전년 동기",
+  "summary": [
+    {
+      "text": "SK하이닉스(000660)의 2026년 2분기 연결 매출액은 793,187.46억원으로 전년동기(222,319.52억원) 대비 256.78% 증가했다.",
+      "kind": "fact",
+      "source_ids": [
+        "DART-20260814003509-매출액-2026-Q2",
+        "DART-20260814003509-매출액-2025-Q2"
+      ]
+    },
+    {
+      "text": "2026년 2분기 연결 영업이익은 605,426.08억원으로 전년동기(92,128.51억원) 대비 557.15% 증가했다.",
+      "kind": "fact",
+      "source_ids": [
+        "DART-20260814003509-영업이익-2026-Q2",
+        "DART-20260814003509-영업이익-2025-Q2"
+      ]
+    }
+  ],
+  "financials": [
+    {
+      "metric": "영업이익",
+      "current": "605426.08",
+      "previous": "92128.51",
+      "yoy_percent": "557.15",
+      "unit": "억원",
+      "basis": "연결",
+      "period": "분기",
+      "year": 2026,
+      "quarter": 2,
+      "source_ids": [
+        "DART-20260814003509-영업이익-2026-Q2",
+        "DART-20260814003509-영업이익-2025-Q2"
+      ],
+      "note": "Python 계산: (당기-전년)/abs(전년)*100"
+    },
+    {
+      "metric": "매출액",
+      "current": "793187.46",
+      "previous": "222319.52",
+      "yoy_percent": "256.78",
+      "unit": "억원",
+      "basis": "연결",
+      "period": "분기",
+      "year": 2026,
+      "quarter": 2,
+      "source_ids": [
+        "DART-20260814003509-매출액-2026-Q2",
+        "DART-20260814003509-매출액-2025-Q2"
+      ],
+      "note": "Python 계산: (당기-전년)/abs(전년)*100"
+    }
+  ],
+  "issues": [
+    {
+      "text": "SK하이닉스 주주들이 미국 손자회사 솔리다임의 나스닥 상장(일명 '200조 상장설')에 대해 중복상장 등을 이유로 반대 움직임을 보이고 있다는 보도가 있다.",
+      "kind": "fact",
+      "source_ids": [
+        "NEWS-3184ca6ca37ab550"
+      ]
+    },
+    {
+      "text": "뉴스 요약에서 전력·용수·인력 확보를 둘러싼 호남 반도체 투자 적정성 논란이 언급됐다. 구체적 사업 영향은 추가 확인이 필요하다.",
+      "kind": "fact",
+      "source_ids": [
+        "NEWS-1e996a3e119ff6a1"
+      ]
+    }
+  ],
+  "positives": [
+    {
+      "text": "2026년 2분기 매출액과 영업이익이 전년동기 대비 큰 폭으로 증가해 실적 개선이 확인됐다.",
+      "kind": "fact",
+      "source_ids": [
+        "DART-20260814003509-매출액-2026-Q2",
+        "DART-20260814003509-매출액-2025-Q2",
+        "DART-20260814003509-영업이익-2026-Q2",
+        "DART-20260814003509-영업이익-2025-Q2"
+      ]
+    },
+    {
+      "text": "메모리 품귀 현상이 보도되는 가운데 SK하이닉스가 주요 메모리 공급사로 언급되고 있다.",
+      "kind": "fact",
+      "source_ids": [
+        "NEWS-cef8d50dfb2ac142"
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "text": "손자회사 솔리다임의 나스닥 상장 추진을 두고 일부 주주들이 반대하며 단체 행동을 준비하는 등 상장 이슈가 호재와 악재로 엇갈려 논의되고 있다.",
+      "kind": "fact",
+      "source_ids": [
+        "NEWS-3184ca6ca37ab550"
+      ]
+    },
+    {
+      "text": "뉴스 요약에서 전력·용수·인력 확보를 둘러싼 호남 반도체 투자 적정성 논란이 언급됐다. 구체적 사업 영향은 추가 확인이 필요하다.",
+      "kind": "interpretation",
+      "source_ids": [
+        "NEWS-1e996a3e119ff6a1"
+      ]
+    }
+  ],
+  "watch_items": [
+    "솔리다임 나스닥 상장 추진 경과 및 주주 반대 움직임의 구체적 진행 상황",
+    "자기주식처분결정(2026-08-07 주요사항보고서)의 세부 내용 및 목적",
+    "해외증권시장 주권등상장 관련 주요사항보고서(2026-07-13)의 세부 내용",
+    "국정감사에서 제기된 대미투자(알래스카 LNG 등) 및 지역 투자 적정성 논란의 후속 진행 상황",
+    "증권발행실적보고서(2026-07-15) 세부 내용 미확인"
+  ],
+  "uncertainties": [
+    "근거 길이 상한으로 일부 자료를 제외함",
+    "구조 및 source_id 검사는 사실성의 완전한 검증이 아님",
+    "주요 공시는 최대 6건 선택; 전체 공시 목록은 아님",
+    "20260819000254: 공시 원문 발췌 2500자; 전체 문서를 읽은 것은 아님",
+    "20260814003509: 공시 원문 발췌 2500자; 전체 문서를 읽은 것은 아님",
+    "뉴스 최대 8건 선택; 전체 기간 기사 확보를 보장하지 않음",
+    "일부 기사는 제목·검색 요약만 확보했으며 본문을 읽지 않음",
+    "작성 후 근거 발췌와 회사 관련성을 수동 대조하여 일부 표현·출처를 보완함; 추가 LLM 호출 없음. 원문 전체 사실 검증은 아님"
+  ],
+  "sources": [
+    {
+      "source_id": "DART-20260814003509-영업이익-2025-Q2",
+      "company_code": "000660",
+      "kind": "financial",
+      "title": "2025년 Q2 연결 영업이익 (2026년 보고서의 비교계정 포함)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003509",
+      "published_at": "2026-08-14T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:39.132818+09:00",
+      "coverage": "body",
+      "content": "OpenDART 구조화 재무계정. 2025년 Q2 연결 분기 영업이익 92128.51억원. 원본 필드 frmtrm_q_amount; 접수번호 20260814003509; 비교값은 같은 보고서에 공개된 값.",
+      "event_id": "DART-20260814003509-영업이익-2025-Q2",
+      "financial": {
+        "metric": "영업이익",
+        "value": "92128.51",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2025,
+        "quarter": 2,
+        "period": "분기"
+      },
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "DART-20260814003509-매출액-2025-Q2",
+      "company_code": "000660",
+      "kind": "financial",
+      "title": "2025년 Q2 연결 매출액 (2026년 보고서의 비교계정 포함)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003509",
+      "published_at": "2026-08-14T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:39.132818+09:00",
+      "coverage": "body",
+      "content": "OpenDART 구조화 재무계정. 2025년 Q2 연결 분기 매출액 222319.52억원. 원본 필드 frmtrm_q_amount; 접수번호 20260814003509; 비교값은 같은 보고서에 공개된 값.",
+      "event_id": "DART-20260814003509-매출액-2025-Q2",
+      "financial": {
+        "metric": "매출액",
+        "value": "222319.52",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2025,
+        "quarter": 2,
+        "period": "분기"
+      },
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "DART-20260814003509-영업이익-2026-Q2",
+      "company_code": "000660",
+      "kind": "financial",
+      "title": "2026년 Q2 연결 영업이익 (2026년 보고서의 비교계정 포함)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003509",
+      "published_at": "2026-08-14T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:39.132818+09:00",
+      "coverage": "body",
+      "content": "OpenDART 구조화 재무계정. 2026년 Q2 연결 분기 영업이익 605426.08억원. 원본 필드 thstrm_amount; 접수번호 20260814003509; 비교값은 같은 보고서에 공개된 값.",
+      "event_id": "DART-20260814003509-영업이익-2026-Q2",
+      "financial": {
+        "metric": "영업이익",
+        "value": "605426.08",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2026,
+        "quarter": 2,
+        "period": "분기"
+      },
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "DART-20260814003509-매출액-2026-Q2",
+      "company_code": "000660",
+      "kind": "financial",
+      "title": "2026년 Q2 연결 매출액 (2026년 보고서의 비교계정 포함)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003509",
+      "published_at": "2026-08-14T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:39.132818+09:00",
+      "coverage": "body",
+      "content": "OpenDART 구조화 재무계정. 2026년 Q2 연결 분기 매출액 793187.46억원. 원본 필드 thstrm_amount; 접수번호 20260814003509; 비교값은 같은 보고서에 공개된 값.",
+      "event_id": "DART-20260814003509-매출액-2026-Q2",
+      "financial": {
+        "metric": "매출액",
+        "value": "793187.46",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2026,
+        "quarter": 2,
+        "period": "분기"
+      },
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "DART-20260715000004",
+      "company_code": "000660",
+      "kind": "disclosure",
+      "title": "증권발행실적보고서",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260715000004",
+      "published_at": "2026-07-15T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:39.129236+09:00",
+      "coverage": "title",
+      "content": "증권발행실적보고서",
+      "event_id": "증권발행실적보고서",
+      "financial": null,
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "DART-20260729800013",
+      "company_code": "000660",
+      "kind": "disclosure",
+      "title": "연결재무제표기준영업(잠정)실적(공정공시)              ",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260729800013",
+      "published_at": "2026-07-29T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:39.129236+09:00",
+      "coverage": "title",
+      "content": "연결재무제표기준영업(잠정)실적(공정공시)              ",
+      "event_id": "연결재무제표기준영업잠정실적공정공시",
+      "financial": null,
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "NEWS-3184ca6ca37ab550",
+      "company_code": "000660",
+      "kind": "news",
+      "title": "[집중진단] 솔리다임 '200조 상장설'… SK하이닉스 엔 '호재' VS '악재' 찬반...",
+      "url": "https://biz.sbs.co.kr/article_hub/20000338466?division=NAVER",
+      "published_at": "2026-10-06T17:40:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:38.280599+09:00",
+      "coverage": "summary",
+      "content": "■ 경제현장 오늘 '집중진단' - 정도진 중앙대 경영학부 교수, 박병호 화신사이버대학교 특임교수 SK하이닉스 주주들이 미국 손자회사인 솔리다임의 나스닥 상장에 반대하며 단체 행동을 준비하고 있습니다. 이들은 중복...",
+      "event_id": "집중진단솔리다임200조상장설sk하이닉스엔호재vs악재찬반",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-f368f1d0ff15425c",
+      "company_code": "000660",
+      "kind": "news",
+      "title": "[2026 국감] 단일종목 레버리지 LP, 급락장서 '구멍'···호가의무 이행...",
+      "url": "http://www.finomy.com/news/articleView.html?idxno=262973",
+      "published_at": "2026-10-06T17:44:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:38.279600+09:00",
+      "coverage": "summary",
+      "content": "같은 날 하나자산운용의 '1Q SK하이닉스 선물단일종목레버리지'도 이행률이 86.24%로 떨어졌다. 위반 시간은 51.60분으로 집계됐다. LP가 정상적으로 호가를 제시하지 못해 스프레드가 벌어지면 시장가로 거래하는...",
+      "event_id": "2026국감단일종목레버리지lp급락장서구멍호가의무이행",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-1e996a3e119ff6a1",
+      "company_code": "000660",
+      "kind": "news",
+      "title": "산자위 국감, '알래스카 LNG' 등 대미투자 공방...김정관 \"확정 아냐\"",
+      "url": "https://www.mediapen.com/news/view/1128234",
+      "published_at": "2026-10-06T17:42:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:38.279600+09:00",
+      "coverage": "summary",
+      "content": "윤한홍 국민의힘 의원은 \"삼성이나 SK하이닉스 쪽은 전력, 용수, 인력이 안 돼서 호남 반도체는 불가능하다는 평가 보고서를 정부에 제출했다고 한다\"며 \"그런데 정부가 무시하고 진행하고 있다는 얘기를 상시적으로 듣고...",
+      "event_id": "산자위국감알래스카lng등대미투자공방김정관확정아냐",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-1dc52e7d15ee7be7",
+      "company_code": "000660",
+      "kind": "news",
+      "title": "단일 레버리지 '20주씩' 거래한다…1~19주는 시간외 매도 검토",
+      "url": "https://www.dailian.co.kr/news/view/1698382/?sc=Naver",
+      "published_at": "2026-10-06T17:40:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:38.280599+09:00",
+      "coverage": "summary",
+      "content": "삼성전자와 SK하이닉스 등 기초자산인 원주보다 적은 돈으로 투자할 수 있어 소액·단기 매매를 부추긴다는 지적이 제기돼왔다. 매매 단위를 20주로 늘리면 투자자가 한번에 투입해야 하는 금액이 커져 소액 단타...",
+      "event_id": "단일레버리지20주씩거래한다119주는시간외매도검토",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "DART-20260713000324",
+      "company_code": "000660",
+      "kind": "disclosure",
+      "title": "주요사항보고서(해외증권시장주권등상장)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260713000324",
+      "published_at": "2026-07-13T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:39.129236+09:00",
+      "coverage": "title",
+      "content": "주요사항보고서(해외증권시장주권등상장)",
+      "event_id": "주요사항보고서해외증권시장주권등상장",
+      "financial": null,
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "DART-20260814003509",
+      "company_code": "000660",
+      "kind": "disclosure",
+      "title": "반기보고서 (2026.06)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003509",
+      "published_at": "2026-08-14T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:39.129236+09:00",
+      "coverage": "body",
+      "content": "반기보고서 6.7 SK하이닉스 Y 반 기 보 고 서 (제 79 기) 사업연도 2026년 01월 01일 부터 2026년 06월 30일 까지 금융위원회 한국거래소 귀중 2026년 08월 14일 제출대상법인 유형 : 주권상장법인 면제사유발생 : 해당사항 없음 회 사 명 : 에스케이하이닉스 주식회사 대 표 이 사 : 곽 노 정 본 점 소 재 지 : 경기도 이천시 부발읍 경충대로 2091 (전 화) 031-5185-4114 (홈페이지) https://www.skhynix.com 작 성 책 임 자 : (직 책) 재무 부문장 (성 명) 김 우 현 (전 화) 031-5185-4114 목 차 【 대표이사 등의 확인 】 ----------------------- I. 회사의 개요 ----------------------- 1. 회사의 개요 ----------------------- 2. 회사의 연혁 ----------------------- 3. 자본금 변동사항 ----------------------- 4. 주식의 총수 등 ----------------------- 5. 정관에 관한 사항 ----------------------- II. 사업의 내용 ----------------------- 1. 사업의 개요 ----------------------- 2. 주요 제품 및 서비스 ----------------------- 3. 원재료 및 생산설비 ----------------------- 4. 매출 및 수주상황 ----------------------- 5. 위험관리 및 파생거래 ----------------------- 6. 주요계약 및 연구개발활동 ----------------------- 7. 기타 참고사항 ----------------------- III. 재무에 관한 사항 ----------------------- 1. 요약재무정보 ----------------------- 2. 연결재무제표 ----------------------- 3. 연결재무제표 주석 ----------------------- 4. 재무제표 ----------------------- 5. 재무제표 주석 ----------------------- 6. 배당에 관한 사항 ----------------------- 7. 증권의 발행을 통한 자금조달에 관한 사항 ----------------------- 7-1. 증권의 발행을 통한 자금조달 실적 ----------------------- 7-2. 증권의 발행을 통해 조달된 자금의 사용실적 ----------------------- 8. 기타 재무에 관한 사항 ----------------------- IV. 이사의 경영진단 및 분석의견 ----------------------- V. 회계감사인의 감사의견 등 ----------------------- 1. 외부감사에 관한 사항 ----------------------- 2. 내부통제에 관한 사항 ----------------------- VI. 이사회 등 회사의 기관에 관한 사항 ----------------------- 1. 이사회에 관한 사항 ----------------------- 2. 감사제도에 관한 사항 ----------------------- 3. 주주총회 등에 관한 사항 ----------------------- VII. 주주에 관한 사항 ----------------------- VIII. 임원 및 직원 등에 관한 사항 ----------------------- 1. 임원 및 직원 등의 현황 ----------------------- 2. 임원의 보수 등 ----------------------- IX. 계열회사 등에 관한 사항 ----------------------- X. 대주주 등과의 거래내용 ----------------------- XI. 그 밖에 투자자 보호를 위하여 필요한 사항 ----------------------- 1. 공시내용 진행 및 변경사항 ----------------------- 2. 우발부채 등에 관한 사항 ----------------------- 3. 제재 등과 관련된 사항 ----------------------- 4. 작성기준일 이후 발생한 주요사항 등 기타사항 ----------------------- XII. 상세표 ----------------------- 1. 연결대상 종속회사 현황(상세) ----------------------- 2. 계열회사 현황(상세) ----------------------- 3. 타법인출자 현황(상세) ----------------------- 【 전문가의 확인 】 ----------------------- 1. 전문가의 확인 ----------------------- 2. 전문가와의 이해관계 ----------------------- 【 대표이사 등의 확인 】 확인서.jpg 확인서 I. 회사의 개요 1. 회사의 개요 가. 연결대상 종속회사 개황 [연결대상 종속회사 현황(요약)] (기준일: 2026년 06월 30일) (단위 : 사) 구분 연결대상회사",
+      "event_id": "반기보고서202606",
+      "financial": null,
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "NEWS-0fa69f43bcb69454",
+      "company_code": "000660",
+      "kind": "news",
+      "title": "신용한 충북도지사 \"2030년 GRDP 100조원 시대 열겠다\"",
+      "url": "https://www.ccdailynews.com/news/articleView.html?idxno=2444909",
+      "published_at": "2026-10-06T17:38:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:38.280599+09:00",
+      "coverage": "summary",
+      "content": "100일간의 대표 성과로는 △다목적 방사광가속기 착공 등 국책사업 본격화 △한국수출입은행과 5조원 규모 금융 협력 △ SK하이닉스 등 103조7000억원 규모 투자 유치 △2027년도 정부예산 10조1125억원 확보 등을 꼽았다....",
+      "event_id": "신용한충북도지사2030년grdp100조원시대열겠다",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-49f874b4aa7eb2ae",
+      "company_code": "000660",
+      "kind": "news",
+      "title": "' SK 하닉 주식 대박' 전원주 \"재산 절반, 두 아들에 증여했다\"",
+      "url": "https://www.hankyung.com/article/2026100663457",
+      "published_at": "2026-10-06T17:41:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:38.280599+09:00",
+      "coverage": "summary",
+      "content": "SK하이닉스 주식으로 높은 수익률을 기록한 것으로 알려진 배우 전원주가 'PD수첩'에 깜짝 등장한다. 배우 전원주는 6일 방송되는 MBC 'PD수첩'의 '상속 전쟁: 남겨진 가족의 시간' 편에 출연한다. 지난해 상속재산분할...",
+      "event_id": "sk하닉주식대박전원주재산절반두아들에증여했다",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-cef8d50dfb2ac142",
+      "company_code": "000660",
+      "kind": "news",
+      "title": "메모리 품귀에 칩 다이어트 확산…삼전닉스 여파는",
+      "url": "https://news.mtn.co.kr/news-detail/2026100616224048067",
+      "published_at": "2026-10-06T17:40:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:38.280599+09:00",
+      "coverage": "summary",
+      "content": "[기사내용]테슬라가 자율주행과 로봇용으로 개발중인 자체 칩(A15·A16)의 메모리 용량을 30% 이상 줄이기로 했습니다.기존 A15칩의 경우 저전력 D램 LPDDR 12개가 탑재된 것으로 알려졌는데, 삼성전자와 SK하이닉스 도 주력...",
+      "event_id": "메모리품귀에칩다이어트확산삼전닉스여파는",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-7784cc97bc7969d4",
+      "company_code": "000660",
+      "kind": "news",
+      "title": "2.6조 투자에 과학고까지…부천, 자족도시로 체질 개선",
+      "url": "https://www.sedaily.com/article/20098660?ref=naver",
+      "published_at": "2026-10-06T17:42:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:38.279600+09:00",
+      "coverage": "summary",
+      "content": "부천시가 대장신도시에 대한항공과 SK하이닉스 등 4개 기업으로부터 2조 6200억 원 규모의 투자를 유치하고 2027년 개교를 목표로 부천과학고 설립을 추진한다. 첨단산업과 교육·연구 기능을 확충해 ‘서울의 베드타운’...",
+      "event_id": "26조투자에과학고까지부천자족도시로체질개선",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "DART-20260807000537",
+      "company_code": "000660",
+      "kind": "disclosure",
+      "title": "주요사항보고서(자기주식처분결정)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260807000537",
+      "published_at": "2026-08-07T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:54:39.129236+09:00",
+      "coverage": "title",
+      "content": "주요사항보고서(자기주식처분결정)",
+      "event_id": "주요사항보고서자기주식처분결정",
+      "financial": null,
+      "published_precision": "date",
+      "provider": "opendart"
+    }
+  ],
+  "execution": {
+    "mode": "live",
+    "tools": [
+      "identify",
+      "news",
+      "disclosure",
+      "financial",
+      "search",
+      "financial",
+      "search"
+    ],
+    "tool_calls": 7,
+    "llm_calls": 1,
+    "paid_llm_calls": 1,
+    "tokens": {
+      "input_tokens": 9333,
+      "output_tokens": 1327,
+      "total_tokens": 10660
+    },
+    "collected_documents": 18,
+    "evidence_characters": 11865,
+    "cache_hits": 0,
+    "elapsed_seconds": 18.859,
+    "trace": [
+      "collect",
+      "check:[('financial', 'previous_year')]",
+      "additional:[('financial', 'previous_year')]",
+      "check:[]",
+      "write",
+      "validate",
+      "save"
+    ],
+    "model_provider": "BedrockModel",
+    "search_provider": "PgVectorSearch",
+    "http_calls": 0,
+    "http_cache_hits": 7,
+    "embedding_calls": 28
+  },
+  "analysis_status": {
+    "positives": "supported",
+    "risks": "supported"
+  }
+}

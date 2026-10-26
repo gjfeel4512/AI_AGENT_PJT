@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import csv
 import json
 import logging
 import os
@@ -43,14 +44,31 @@ ACCOUNT_ALIASES: dict[str, list[str]] = {
     "current_liabilities": ["유동부채"],
 }
 
-# DART에는 영문 약칭이 한글로 등록된 회사가 많다 (예: SK하이닉스 -> 에스케이하이닉스)
-_PREFIX_ALIASES = (("SK", "에스케이"), ("LG", "엘지"))
+def _load_company_aliases(
+    path: Optional[Path] = None,
+) -> tuple[dict[str, str], tuple[tuple[str, str], ...], dict[str, list[str]]]:
+    """company_aliases.csv에서 닉네임/접두사 변형/그룹명 힌트를 읽는다.
+    코드 수정 없이 CSV 한 줄 추가로 별칭을 늘릴 수 있게 하드코딩 대신 파일로 분리."""
+    path = path or Path(__file__).with_name("company_aliases.csv")
+    nicknames: dict[str, str] = {}
+    prefixes: list[tuple[str, str]] = []
+    groups: dict[str, list[str]] = {}
+    with path.open(encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            if row["type"] == "nickname":
+                nicknames[row["key"]] = row["value"]
+            elif row["type"] == "prefix":
+                prefixes.append((row["key"], row["value"]))
+            elif row["type"] == "group":
+                groups[row["key"]] = row["value"].split("|")
+    return nicknames, tuple(prefixes), groups
 
+
+# DART에는 영문 약칭이 한글로 등록된 회사가 많다 (예: SK하이닉스 -> 에스케이하이닉스).
 # 흔히 쓰는 줄임말이 DART 등록명과 달라서, substring 매칭이 엉뚱한 회사(예: 현대차증권)로
-# 새는 경우가 있다. exact-match 단계에서 먼저 걸리도록 등록명을 추가 변형으로 넣어준다.
-_NICKNAME_ALIASES = {
-    "현대차": "현대자동차",
-}
+# 새는 경우도 있다(exact-match 단계에서 먼저 걸리도록 등록명을 닉네임으로 추가). 전부
+# company_aliases.csv에서 읽는다.
+_NICKNAME_ALIASES, _PREFIX_ALIASES, GROUP_HINTS = _load_company_aliases()
 
 
 class NoDataError(RuntimeError):
@@ -136,8 +154,7 @@ class FinancialClient(DartClient):
         """DART 공시대상 전체 기업 목록(상장사 + 비상장 사업보고서 제출대상법인 포함).
 
         비바리퍼블리카(토스)처럼 비상장인데도 주주수/자산총액 요건으로 사업보고서를 내는
-        대형 비상장사도 검색되게, 상장 여부로 거르지 않는다(stock_code 유무와 무관하게 전부
-        포함 - 2026-10 확인: 비바리퍼블리카도 2023년부터 사업보고서 데이터가 실제로 있음).
+        대형 비상장사도 검색되게, 상장 여부(stock_code 유무)로 거르지 않는다.
         처음 한 번만 DART에서 받고 이후엔 로컬 캐시를 쓴다."""
         if self._corps is not None:
             return self._corps
@@ -165,7 +182,11 @@ class FinancialClient(DartClient):
         wanted = {_norm(v) for v in _name_variants(q)}
         exact = [c for c in index if _norm(c.corp_name) in wanted]
         if exact:
-            return exact[:limit]
+            # 이름이 같은 비상장 회사가 따로 등록된 경우가 있다(예: "카카오"가 상장사
+            # 035720과 비상장 회사 둘 다로 존재) - 상장사가 있으면 그쪽만, 전부 비상장이면
+            # (토스처럼) 전체를 돌려준다.
+            listed = [c for c in exact if c.stock_code]
+            return (listed or exact)[:limit]
         return [c for c in index if any(w and w in _norm(c.corp_name) for w in wanted)][:limit]
 
     # --- 재무 주요계정 ---------------------------------------------------

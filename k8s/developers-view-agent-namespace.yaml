@@ -1,0 +1,18 @@
+# 세호님(financeagent-developers 그룹)이 agent 네임스페이스를 "읽기만" 할 수 있게 하는
+# 바인딩. agent-api/supervisor-api 상태·로그를 참고용으로 보는 용도 - get/list/watch
+# pods, pods/log만 된다(view ClusterRole). pods/exec 생성, pod 생성, secrets 조회는
+# view에 없어서 여전히 막혀있다(2026-10-22 보안 리뷰로 agent-service/supervisor-service
+# IRSA를 빌려 쓰는 경로를 막아둔 것 유지 - exec/create는 그 경로를 다시 열기 때문에 의도적으로 안 줌).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: financeagent-developers-view
+  namespace: agent
+subjects:
+  - kind: Group
+    name: financeagent-developers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: view
+  apiGroup: rbac.authorization.k8s.io

@@ -31,6 +31,55 @@ def test_find_company_nickname_does_not_leak_to_unrelated_company():
     assert [c.corp_name for c in candidates] == ["현대자동차"]
 
 
+class DuplicateNameClient(FakeFinancialClient):
+    """이름이 완전히 같은 상장사/비상장사가 둘 다 등록된 경우 (2026-10-20 실제 확인: "카카오"가
+    상장사 035720과 비상장 회사 둘 다로 DART에 존재)."""
+
+    def corp_index(self):
+        return [
+            CorpInfo("00258801", "카카오", "035720", "20240329"),
+            CorpInfo("00918444", "카카오", None, "20170630"),
+        ]
+
+
+def test_find_company_prefers_listed_company_when_name_exactly_duplicated():
+    candidates = DuplicateNameClient().find_company("카카오")
+    assert [c.stock_code for c in candidates] == ["035720"]
+
+
+class UnlistedOnlyDuplicateClient(FakeFinancialClient):
+    """이름이 같은 후보가 전부 비상장이면(상장사가 아예 없으면) 기존처럼 전체를 돌려줘야 한다."""
+
+    def corp_index(self):
+        return [
+            CorpInfo("00000010", "테스트그룹", None, "20250101"),
+            CorpInfo("00000011", "테스트그룹", None, "20250102"),
+        ]
+
+
+def test_find_company_keeps_all_candidates_when_none_are_listed():
+    candidates = UnlistedOnlyDuplicateClient().find_company("테스트그룹")
+    assert len(candidates) == 2
+
+
+def test_group_name_query_asks_for_exact_company_instead_of_guessing(fake_client):
+    # "삼성"은 DART에 그 자체로 등록된 무관한 회사로 조용히 "확정"되기 쉽다(2026-10-20 확인) -
+    # find_company를 부르기도 전에 대표 계열사 예시로 되물어야 한다. company_aliases.csv의
+    # group 행으로 들어오므로 fake_client의 corp_index에 "삼성"이 없어도 이 단계에서 걸린다.
+    out = run_tool(fake_client, "get_financial_statements", {"company": "삼성", "bsns_year": 2024})
+    assert "그룹명" in out["error"]
+    assert "삼성전자" in out["hint"]
+
+
+def test_group_name_particle_matches_final_consonant(fake_client):
+    # 받침 있는 그룹명("현대중공업") vs 없는 그룹명("포스코")에서 조사(은/는)가 갈려야 한다
+    # (2026-10-21 확장: SK/롯데/금호/현대중공업/포스코/대림 추가하면서 같이 검증).
+    with_batchim = run_tool(fake_client, "get_financial_statements", {"company": "현대중공업", "bsns_year": 2024})
+    assert "'현대중공업'은" in with_batchim["error"]
+    without_batchim = run_tool(fake_client, "get_financial_statements", {"company": "포스코", "bsns_year": 2024})
+    assert "'포스코'는" in without_batchim["error"]
+
+
 def test_ratio_tool_returns_three_years_with_source(fake_client):
     out = run_tool(fake_client, "calc_financial_ratio",
                    {"company": "테스트전자", "ratio_type": "operating_margin", "bsns_year": 2024})
@@ -51,6 +100,23 @@ def test_tool_errors_are_returned_not_raised(fake_client):
     assert "error" in bad
     assert "error" in run_tool(fake_client, "no_such_tool", {})
     assert "error" in run_tool(fake_client, "get_financial_statements", {"company": "테스트전자"})
+
+
+class AuditReportOnlyClient(FakeFinancialClient):
+    """감사보고서만 내고 사업/반기/분기보고서는 한 번도 안 낸 비상장사 (2026-10-20 실제 사례:
+    펜타시스템테크놀러지). fetch_key_accounts는 평범하게 NoDataError만 내지만, search_filings가
+    카테고리 'A'(정기공시)에서 항상 빈 리스트를 돌려준다는 점이 다르다."""
+
+    def search_filings(self, corp_code, bgn_de, end_de, pblntf_ty=None, pblntf_detail_ty=None, page_count=100):
+        self.calls.append(("search_filings", corp_code, pblntf_ty))
+        return []
+
+
+def test_get_financial_statements_tells_audit_report_only_companies_not_to_retry():
+    client = AuditReportOnlyClient()
+    out = run_tool(client, "get_financial_statements", {"company": "테스트전자", "bsns_year": 2025})
+    assert "제출한 적이 없어" in out["error"]
+    assert "재시도하지 마세요" in out["hint"]
 
 
 def test_get_financial_statements_range_returns_only_requested_metrics(fake_client):
@@ -280,6 +346,25 @@ def test_agent_stops_when_time_budget_exceeded(fake_client):
     result = FinancialAgent(llm=llm, dart=fake_client, max_seconds=0).ask("시간 초과 테스트")
     assert result.finished is False and "실행 시간" in result.answer
     assert llm.requests == []  # 시간 예산을 턴 시작 전에 체크하므로 LLM 호출 자체가 없어야 한다
+    assert result.messages == []  # 실패한 시도는 history에 남으면 안 된다(CLI 대화형 모드용)
+
+
+def test_ask_with_history_continues_previous_conversation(fake_client):
+    # CLI 대화형 모드가 쓰는 경로: 1번째 ask()의 result.messages를 2번째 ask()의 history로 넘기면
+    # LLM 호출에 실제로 이전 질문/답변이 그대로 포함돼야 한다.
+    llm = ScriptedLLM([
+        SimpleNamespace(stop_reason="end_turn", content=[_text("삼성전자 영업이익은 1조원입니다.")]),
+        SimpleNamespace(stop_reason="end_turn", content=[_text("작년보다 늘었습니다.")]),
+    ])
+    agent = FinancialAgent(llm=llm, dart=fake_client)
+    first = agent.ask("삼성전자 영업이익 알려줘")
+    assert first.messages[-1] == {"role": "assistant", "content": [_text("삼성전자 영업이익은 1조원입니다.")]}
+
+    second = agent.ask("작년이랑 비교해줘", history=first.messages)
+    sent = llm.requests[1]["messages"]
+    assert sent[0] == {"role": "user", "content": "삼성전자 영업이익 알려줘"}
+    assert sent[-1] == {"role": "user", "content": "작년이랑 비교해줘"}
+    assert "작년보다" in second.answer
 
 
 def test_agent_caps_tool_calls_within_a_single_turn(fake_client):

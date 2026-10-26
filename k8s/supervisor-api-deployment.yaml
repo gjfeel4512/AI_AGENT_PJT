@@ -1,0 +1,62 @@
+# Supervisor(태원님 담당)를 HTTP로 상시 띄워두는 Deployment. agent-api-deployment.yaml과
+# 같은 패턴 - 상시 가동 비용이 든다(테스트 끝나면 꺼둘 것: kubectl delete -f 이 파일).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: supervisor-api
+  namespace: agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: supervisor-api
+  template:
+    metadata:
+      labels:
+        app: supervisor-api
+    spec:
+      serviceAccountName: supervisor-service
+      containers:
+        - name: supervisor
+          image: 827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-supervisor:latest
+          ports:
+            - containerPort: 8020
+          env:
+            - name: BEDROCK_REGION
+              value: us-west-1
+            - name: BEDROCK_MODEL_ID
+              value: us.anthropic.claude-haiku-5-5
+            - name: KIS_CREDENTIALS_SECRET_ARN
+              value: arn:aws:secretsmanager:us-west-1:827913617635:secret:financeagent-dev-kis-credentials-w4NO1C
+            # agent-api가 같은 클러스터 안에 떠있을 때의 ClusterIP DNS. 이 브랜치는 agent-api가
+            # 8000번 포트(main 브랜치는 8010 - 머지 시 같이 맞출 것).
+            - name: FINANCE_TEAM_AGENT_URL
+              value: http://agent-api.agent.svc.cluster.local:8000
+          resources:
+            # KIS 마스터 데이터(종목 3900개 등) 로딩 + langgraph 다중 LLM 호출이라
+            # agent-api와 동일하게 최소치보다 넉넉히 줌(OOMKilled 방지).
+            requests: { cpu: "500m", memory: "1Gi" }
+            limits: { cpu: "500m", memory: "2Gi" }
+          readinessProbe:
+            httpGet: { path: /health, port: 8020 }
+            initialDelaySeconds: 10
+            # KIS 마스터 데이터를 실제로 받아오는 lifespan 초기화가 끝나야 /health가 응답한다 -
+            # 실측 최초 기동 ~60초라 넉넉히 둠.
+            periodSeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            httpGet: { path: /health, port: 8020 }
+            initialDelaySeconds: 90
+---
+# ClusterIP: 같은 클러스터 안에서도 쓸 수 있게 두고, 외부 노출은 Ingress(ALB)로.
+apiVersion: v1
+kind: Service
+metadata:
+  name: supervisor-api
+  namespace: agent
+spec:
+  selector:
+    app: supervisor-api
+  ports:
+    - port: 8020
+      targetPort: 8020

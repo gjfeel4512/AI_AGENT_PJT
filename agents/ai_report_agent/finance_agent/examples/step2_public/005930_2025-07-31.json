@@ -1,0 +1,180 @@
+{
+  "label": "실제 공개자료·LLM 미사용",
+  "company_name": "삼성전자",
+  "company_code": "005930",
+  "as_of": "2025-07-31",
+  "data_scope": "뉴스 최근 8일, 주요 공시 최근 90일(기준일 포함); 실적은 기준일까지 공개된 최신 기간 및 전년 동기",
+  "summary": [
+    {
+      "text": "2025년 2분기 분기 연결 매출액 746000.0억원; 전년 동기 증감률 산출 불가",
+      "kind": "fact",
+      "source_ids": [
+        "PUBLIC-005930-2025-Q2-매출액"
+      ]
+    },
+    {
+      "text": "2025년 2분기 분기 연결 영업이익 47000.0억원; 전년 동기 증감률 산출 불가",
+      "kind": "fact",
+      "source_ids": [
+        "PUBLIC-005930-2025-Q2-영업이익"
+      ]
+    }
+  ],
+  "financials": [
+    {
+      "metric": "매출액",
+      "current": "746000.0",
+      "previous": null,
+      "yoy_percent": null,
+      "unit": "억원",
+      "basis": "연결",
+      "period": "분기",
+      "year": 2025,
+      "quarter": 2,
+      "source_ids": [
+        "PUBLIC-005930-2025-Q2-매출액"
+      ],
+      "note": "비교 자료 부족 또는 단위·기간 불일치"
+    },
+    {
+      "metric": "영업이익",
+      "current": "47000.0",
+      "previous": null,
+      "yoy_percent": null,
+      "unit": "억원",
+      "basis": "연결",
+      "period": "분기",
+      "year": 2025,
+      "quarter": 2,
+      "source_ids": [
+        "PUBLIC-005930-2025-Q2-영업이익"
+      ],
+      "note": "비교 자료 부족 또는 단위·기간 불일치"
+    }
+  ],
+  "issues": [
+    {
+      "text": "삼성전자 2025년 2분기 공식 실적 발표 (제목만 확보; 출처 제목과 확보 범위만 기록; 본문 의미 요약 아님)",
+      "kind": "fact",
+      "source_ids": [
+        "PUBLIC-005930-NEWS"
+      ]
+    }
+  ],
+  "positives": [],
+  "risks": [],
+  "watch_items": [
+    "공시 원문 및 최신 재무보고서의 정정 여부를 확인한다.",
+    "기업 발표와 독립적인 뉴스 출처를 교차 확인한다."
+  ],
+  "uncertainties": [
+    "disclosure: 지정 기간 자료 부족",
+    "전년 동기 비교 자료 부족",
+    "비교 자료 부족 또는 단위·기간 불일치",
+    "구조 및 source_id 검사는 사실성의 완전한 검증이 아님",
+    "LLM 미사용: Python 템플릿 결과이며 AI 해석 품질은 검증하지 않음",
+    "제한된 공식 실적 발표 URL만 조회: OpenDART/독립 뉴스 전체 수집 검증과 다름",
+    "회사 발표 숫자이며 감사된 재무제표 여부를 별도로 확인해야 함",
+    "삼성전자 숫자는 보도자료의 조원 단위 반올림 값 환산; 정밀한 재무제표 수치와 다를 수 있음",
+    "일부 기사는 제목·검색 요약만 확보했으며 본문을 읽지 않음"
+  ],
+  "sources": [
+    {
+      "source_id": "PUBLIC-005930-2025-Q2-매출액",
+      "company_code": "005930",
+      "kind": "financial",
+      "title": "삼성전자 2025 Q2 공식 실적 발표: 2025 Q2 매출액",
+      "url": "https://news.samsung.com/global/samsung-electronics-announces-second-quarter-2025-results",
+      "published_at": "2025-07-31T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:38:31.173471+09:00",
+      "coverage": "body",
+      "content": "공식 실적 발표의 숫자만 추출. 2025년 2분기 연결 분기 매출액 746000.0억원. 원문 표시 74.6; 원단위 배율 10000; 당시 발표 정밀도 그대로 사용.",
+      "event_id": "PUBLIC-005930-2025-Q2-매출액",
+      "financial": {
+        "metric": "매출액",
+        "value": "746000.0",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2025,
+        "quarter": 2,
+        "period": "분기"
+      },
+      "published_precision": "date",
+      "provider": "official_newsroom"
+    },
+    {
+      "source_id": "PUBLIC-005930-2025-Q2-영업이익",
+      "company_code": "005930",
+      "kind": "financial",
+      "title": "삼성전자 2025 Q2 공식 실적 발표: 2025 Q2 영업이익",
+      "url": "https://news.samsung.com/global/samsung-electronics-announces-second-quarter-2025-results",
+      "published_at": "2025-07-31T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:38:31.173471+09:00",
+      "coverage": "body",
+      "content": "공식 실적 발표의 숫자만 추출. 2025년 2분기 연결 분기 영업이익 47000.0억원. 원문 표시 4.7; 원단위 배율 10000; 당시 발표 정밀도 그대로 사용.",
+      "event_id": "PUBLIC-005930-2025-Q2-영업이익",
+      "financial": {
+        "metric": "영업이익",
+        "value": "47000.0",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2025,
+        "quarter": 2,
+        "period": "분기"
+      },
+      "published_precision": "date",
+      "provider": "official_newsroom"
+    },
+    {
+      "source_id": "PUBLIC-005930-NEWS",
+      "company_code": "005930",
+      "kind": "news",
+      "title": "삼성전자 2025년 2분기 공식 실적 발표",
+      "url": "https://news.samsung.com/global/samsung-electronics-announces-second-quarter-2025-results",
+      "published_at": "2025-07-31T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:38:31.173471+09:00",
+      "coverage": "title",
+      "content": "회사 공식 실적 보도자료 제목. 독립 언론 기사 아님; 사업 이슈 본문 요약 미실시.",
+      "event_id": "2025-Q2-earnings",
+      "financial": null,
+      "published_precision": "date",
+      "provider": "official_newsroom"
+    }
+  ],
+  "execution": {
+    "mode": "public",
+    "tools": [
+      "identify",
+      "news",
+      "disclosure",
+      "financial",
+      "search",
+      "financial"
+    ],
+    "tool_calls": 6,
+    "llm_calls": 1,
+    "paid_llm_calls": 0,
+    "tokens": null,
+    "collected_documents": 3,
+    "evidence_characters": 1847,
+    "cache_hits": 1,
+    "elapsed_seconds": 0.156,
+    "trace": [
+      "collect",
+      "check:[('financial', 'previous_year')]",
+      "additional:[('financial', 'previous_year')]",
+      "check:[]",
+      "write",
+      "validate",
+      "save"
+    ],
+    "model_provider": "TemplateModel",
+    "search_provider": "PgVectorSearch",
+    "http_calls": 0,
+    "http_cache_hits": 1,
+    "embedding_calls": 1
+  }
+}

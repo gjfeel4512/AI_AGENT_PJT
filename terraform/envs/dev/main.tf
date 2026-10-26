@@ -51,11 +51,31 @@ module "agent_service" {
 
   # Claude로 전환(2026-10-14) - agent-service 역할로 직접 invoke 테스트해서 정상 동작 확인함.
   # Nova ARN도 같이 둬서 LLM_PROVIDER/BEDROCK_MODEL_ID만 바꾸면 언제든 되돌릴 수 있게 함.
+  # Haiku 4.5 -> 5.5로 올림(2026-10-22).
   bedrock_inference_profile_ids = [
-    "us.amazon.nova-lite-v1:0", "us.amazon.nova-pro-v1:0", "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "us.amazon.nova-lite-v1:0", "us.amazon.nova-pro-v1:0", "us.anthropic.claude-haiku-5-5",
   ]
   bedrock_foundation_model_ids = [
-    "amazon.nova-lite-v1:0", "amazon.nova-pro-v1:0", "anthropic.claude-haiku-4-5-20251001-v1:0",
+    "amazon.nova-lite-v1:0", "amazon.nova-pro-v1:0", "anthropic.claude-haiku-5-5",
+  ]
+}
+
+module "supervisor_service" {
+  source = "../../modules/supervisor-service"
+
+  project_name = var.project_name
+  environment  = var.environment
+  aws_region   = var.aws_region
+
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  oidc_provider_url = module.eks.oidc_provider_url
+
+  # agent_service와 동일 모델 세트 - Supervisor도 Bedrock Claude Haiku 5.5를 씀.
+  bedrock_inference_profile_ids = [
+    "us.amazon.nova-lite-v1:0", "us.amazon.nova-pro-v1:0", "us.anthropic.claude-haiku-5-5",
+  ]
+  bedrock_foundation_model_ids = [
+    "amazon.nova-lite-v1:0", "amazon.nova-pro-v1:0", "anthropic.claude-haiku-5-5",
   ]
 }
 
@@ -65,8 +85,28 @@ module "cicd" {
   project_name = var.project_name
   environment  = var.environment
 
-  github_repo        = var.github_repo
-  ecr_repository_arn = module.agent_service.ecr_repository_arn
+  github_repo      = var.github_repo
+  github_owner_id  = var.github_owner_id
+  github_repo_id   = var.github_repo_id
+  ecr_repository_arns = [
+    module.agent_service.ecr_repository_arn,
+    module.supervisor_service.ecr_repository_arn,
+    aws_ecr_repository.report_agent.arn,
+  ]
+}
+
+# 세호님(보고서 Agent, agents/ai_report_agent/finance_agent/) 전용 ECR - 본인 이미지가
+# 없어서 report-agent 네임스페이스의 테스트 배포가 우리 agent 이미지로 떠있던 문제(2026-10-22)
+# 발견 후 추가. 공유 계정 정책(DE-AI-Resource-Isolation-Policy)이 ECR을 서비스 단위로
+# 넓게 허용해서 de-ai-07이 이미 push 가능 - IRSA 역할은 따로 안 만듦(본인이 FINANCE_TEAM_
+# DATABASE_URL을 k8s Secret으로 직접 주입하는 방식이라 Secrets Manager+IRSA가 필요 없음).
+resource "aws_ecr_repository" "report_agent" {
+  name                 = "${var.project_name}-${var.environment}-report-agent"
+  image_tag_mutability = "MUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
 }
 
 module "alb_controller" {
@@ -91,6 +131,18 @@ resource "aws_security_group_rule" "agent_api_from_alb" {
   description              = "agent-api access from its ALB"
   from_port                = 8010
   to_port                  = 8010
+  protocol                 = "tcp"
+  security_group_id        = module.eks.cluster_security_group_id
+  source_security_group_id = module.alb_controller.security_group_id
+}
+
+# Supervisor도 agent-api와 같은 ALB 보안그룹을 재사용(같은 팀 IP 제한, 별도 Ingress/ALB) -
+# 포트만 다르게 별도 규칙으로 연다.
+resource "aws_security_group_rule" "supervisor_api_from_alb" {
+  type                     = "ingress"
+  description              = "supervisor-api access from its ALB"
+  from_port                = 8020
+  to_port                  = 8020
   protocol                 = "tcp"
   security_group_id        = module.eks.cluster_security_group_id
   source_security_group_id = module.alb_controller.security_group_id

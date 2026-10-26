@@ -1,0 +1,80 @@
+{
+  "scope": "저장된 출처 발췌와 긍정·위험·핵심 주장 대조. 원문 전체 사실 검증 아님",
+  "raw_directory": "raw",
+  "reviews": [
+    {
+      "company_code": "000660",
+      "actions": [
+        {
+          "action": "narrow_to_excerpt",
+          "section": "issues",
+          "original": {
+            "text": "국정감사에서 SK하이닉스 등 반도체 투자와 관련해 전력·용수·인력 문제로 인한 지역 적정성 논란이 제기됐다는 보도가 있다.",
+            "kind": "fact",
+            "source_ids": [
+              "NEWS-1e996a3e119ff6a1"
+            ]
+          },
+          "reason": "확보한 요약에 없는 대미 투자 세부 사항 및 단정적 부족 표현 제외"
+        },
+        {
+          "action": "narrow_to_excerpt",
+          "section": "risks",
+          "original": {
+            "text": "국정감사에서 대미 투자 및 호남 반도체 투자(전력·용수·인력 부족)와 관련한 적정성 공방이 제기되어 투자 계획의 불확실성 요인으로 거론됐다.",
+            "kind": "fact",
+            "source_ids": [
+              "NEWS-1e996a3e119ff6a1"
+            ]
+          },
+          "reason": "확보한 요약에 없는 대미 투자 세부 사항 및 단정적 부족 표현 제외"
+        }
+      ]
+    },
+    {
+      "company_code": "005380",
+      "actions": [
+        {
+          "action": "remove_causal_guess",
+          "section": "issues",
+          "original": {
+            "text": "매출은 소폭 늘었지만 영업이익은 두 자릿수 비율로 감소해 수익성 측면에서 비용 또는 믹스 변화가 있었던 것으로 보이나, 구체적 원인은 제공된 자료에서 확인되지 않는다.",
+            "kind": "interpretation",
+            "source_ids": [
+              "DART-20260814003521-영업이익-2026-Q2",
+              "DART-20260814003521-매출액-2026-Q2"
+            ]
+          },
+          "reason": "비용·제품 구성 변화 원인을 추정하지 않고 전년 근거 추가"
+        },
+        {
+          "action": "label_interpretation",
+          "section": "risks",
+          "reason": "판매 모멘텀 둔화라는 평가는 공시 수치와 구분"
+        }
+      ]
+    },
+    {
+      "company_code": "005930",
+      "actions": [
+        {
+          "action": "remove",
+          "section": "risks",
+          "original": {
+            "text": "삼성전자 단일종목 레버리지 ETF(한화자산운용 PLUS 삼성전자 단일종목레버리지)의 호가 제출 의무 이행률이 급락장에서 67.53%로 낮게 나타난 사례가 국정감사에서 지적되었으나, 이는 ETF 운용사 측 이슈로 삼성전자 본체 실적과는 직접 관련이 없다.",
+            "kind": "fact",
+            "source_ids": [
+              "NEWS-f368f1d0ff15425c"
+            ]
+          },
+          "reason": "ETF 유동성 공급 의무 이슈는 회사 자체의 사업·재무 위험을 뒷받침하지 않음"
+        },
+        {
+          "action": "add_comparison_sources",
+          "section": "positives",
+          "reason": "전년 대비 증가 주장에 전년 비교 출처도 연결"
+        }
+      ]
+    }
+  ]
+}

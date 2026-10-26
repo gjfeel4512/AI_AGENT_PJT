@@ -22,6 +22,21 @@ variable "github_repo" {
   default     = "gjfeel4512/AI_AGENT_PJT"
 }
 
+# 이 리포(2026-09-14 생성, GitHub의 2026-07-15 기준일 이후)는 OIDC sub 클레임에
+# 불변 ID가 붙는 새 형식을 쓴다 - modules/cicd 주석 참고. `gh api repos/gjfeel4512/AI_AGENT_PJT
+# --jq '{owner: .owner.id, repo: .id}'`로 조회한 값. 리포 이름/소유자 변경에도 안 바뀜.
+variable "github_owner_id" {
+  description = "gjfeel4512 계정의 불변 GitHub 숫자 ID"
+  type        = string
+  default     = "307806054"
+}
+
+variable "github_repo_id" {
+  description = "AI_AGENT_PJT 저장소의 불변 GitHub 숫자 ID"
+  type        = string
+  default     = "1369574252"
+}
+
 variable "eks_public_access_cidrs" {
   description = <<-EOT
     EKS API 서버 퍼블릭 엔드포인트 접근 허용 CIDR. 2026-10-13 보안 리뷰에서 발견된

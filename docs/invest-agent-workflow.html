@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>투자 Agent 온톨로지 예제 — 파일·함수별 흐름 안내</title>
+<style>
+:root{color-scheme:light;--ink:#1c2b40;--muted:#52647b;--line:#dce4ee;--blue:#245ac5;--paper:#fff;--bg:#f4f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.8}main{max-width:1120px;margin:auto;padding:48px 28px 80px}header{padding-bottom:26px;border-bottom:2px solid var(--ink)}h1{font-size:32px;line-height:1.4;margin:10px 0 16px}h2{font-size:24px;margin:48px 0 18px}h3{font-size:19px;margin:28px 0 12px}p{margin:12px 0}a{color:var(--blue);text-underline-offset:3px}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9em;background:#edf2f8;padding:2px 5px;border-radius:4px}pre{padding:20px;background:#152238;color:#e7effc;overflow:auto;border-radius:10px;line-height:1.65}pre code{background:none;padding:0;color:inherit}.eyebrow{color:var(--blue);font-weight:600;letter-spacing:.04em}.muted,small{color:var(--muted)}.note{background:#eaf1ff;border-left:4px solid var(--blue);padding:16px 20px;margin:22px 0}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;background:var(--paper);font-size:14px}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:13px 15px}th{background:#eaf0f8;white-space:nowrap}nav{display:flex;flex-wrap:wrap;gap:10px 20px;margin:24px 0}nav a{font-size:14px}.diagram{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:24px;margin:20px 0}.flow{display:flex;flex-direction:column;align-items:center;gap:8px}.node{background:#edf3fc;border:1px solid #cfddf1;border-radius:9px;padding:13px 18px;text-align:center;max-width:620px;width:100%}.node strong{display:block}.node small{display:block;overflow-wrap:anywhere}.arrow{color:#73839b;font-size:22px;line-height:1.2}.branches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;width:100%;margin:6px 0}.branches.three{grid-template-columns:repeat(3,minmax(0,1fr))}.branch{display:flex;flex-direction:column;align-items:center;gap:8px}.branch .node{height:100%}.stop{background:#fff2e9;border-color:#f2d2b9}.pending{background:#f3f4f6;border-color:#d9dee6}.caption{font-size:14px;color:var(--muted);margin-top:14px}.path{overflow-wrap:anywhere}li{margin:7px 0}footer{border-top:1px solid var(--line);margin-top:48px;padding-top:20px;font-size:13px;color:var(--muted)}@media(max-width:650px){main{padding:28px 16px 48px}h1{font-size:26px}h2{font-size:21px}.diagram{padding:15px}.branches,.branches.three{grid-template-columns:1fr}th,td{padding:10px}nav{gap:6px 15px}}@media print{body{background:#fff}main{max-width:none;padding:0}nav{display:none}h2,h3{break-after:avoid}.node,table tr,pre{break-inside:avoid}a{color:inherit}.diagram{break-inside:auto}header{margin-top:0}}
+</style>
+</head>
+<body><main>
+<header><div class="eyebrow">PYTHON + YAML · 코드 이해 안내</div><h1>투자 Agent 온톨로지 예제<br>파일·함수별 실행 흐름</h1><p>고객 질문을 공통 분류로 바꾼 뒤 필요한 Agent, API, 재무 지표와 파라미터를 선택하는 구조입니다.</p><p class="muted">대상: <code>sample/invest-agent</code> · 설명 기준: 2026년 10월 16일</p></header>
+<nav aria-label="목차"><a href="#overview">1. 전체 흐름</a><a href="#files">2. 파일 역할</a><a href="#analysis">3. 질문 분석</a><a href="#routing">4. Agent 선택</a><a href="#agents">5. Agent 내부</a><a href="#validation">6. 검증과 한계</a><a href="#reading">코드 읽는 순서</a></nav>
+<div class="note"><strong>현재 구현 범위</strong><br>Python과 YAML을 이용한 실행 계획 데모입니다. LLM, 실제 API 호출, DB 실행, 결과 결합, 보고서 본문 작성은 구현되어 있지 않습니다. <code>parallel</code> 계획은 만들지만 데모 함수는 순차적인 <code>for</code>문으로 실행합니다.</div>
+<p>아래 파일명은 모두 <span class="path"><code>/Users/taewonkim/Documents/AI_AGENT_PJT/sample/invest-agent/</code></span> 기준입니다. 파일 링크는 이 HTML의 현재 위치를 기준으로 작성했습니다. Python 파일을 보는 프로그램에 따라 해당 파일이 열리거나 다운로드될 수 있으며, 행 번호는 설명에 별도로 표시했습니다.</p>
+
+<section id="overview"><h2>1. 전체 흐름 — 파일과 함수 기준</h2><p>시작점은 <a href="../sample/invest-agent/demo.py"><code>demo.py</code></a>의 <code>main()</code>, 89행입니다.</p>
+<div class="diagram" role="img" aria-label="파일 로딩과 검증 후 질문을 분류하고 Agent별 실행 계획을 출력하는 전체 흐름"><div class="flow">
+<div class="node"><strong>데모 시작</strong><small>demo.py · main() — 89행</small></div><div class="arrow">↓</div>
+<div class="node"><strong>YAML과 종목 CSV 읽기 · 버전 해시 생성</strong><small>ontology/loader.py · load()<br>knowledge/*.yaml · knowledge/rules/*.yaml · knowledge/reports/*.yaml · master/stocks.csv</small></div><div class="arrow">↓</div>
+<div class="node"><strong>파일 사이 참조 검사 → 검색 준비</strong><small>ontology/validator.py · validate()<br>ontology/index.py · OntologyIndex.__init__()</small></div><div class="arrow">↓</div>
+<div class="node"><strong>고객 질문을 하나씩 처리</strong><small>demo.py · main() · QUESTIONS</small></div><div class="arrow">↓</div>
+<div class="branches"><div class="node"><strong>고객 표현 → 분류값</strong><small>ontology/index.py · match_terms() — 37행<br>aliases.yaml + vocabulary.yaml</small></div><div class="node"><strong>종목명·별칭 → 종목 정보</strong><small>ontology/index.py · find_stocks() — 62행<br>master/stocks.csv</small></div></div><div class="arrow">↓</div>
+<div class="node"><strong>intent에 종목 대상과 stock_code 추가</strong><small>demo.py · main() — 103~109행</small></div><div class="arrow">↓</div>
+<div class="node"><strong>계획 규칙 일부 검사</strong><small>demo.py · check_plan() — 22행<br>knowledge/rules/plan_rules.yaml</small></div>
+<div class="branches"><div class="node stop"><strong>주문 또는 필수 정보 부족</strong><small>demo.py · main()<br>거절·추가 질문 메시지 출력 후 다음 질문</small></div><div class="node"><strong>통과 → Agent 실행 계획</strong><small>ontology/index.py · agents_for() — 95행<br>내부에서 candidates() 호출</small></div></div><div class="arrow">↓ 통과한 계획</div>
+<div class="branches"><div class="node"><strong>1번 market · API와 파라미터</strong><small>demo.py · run_market() — 54행<br>fill_kis_params() — 36행</small></div><div class="node"><strong>2번 financial · SQL과 계산식</strong><small>demo.py · run_financial() — 61행<br>index.py · match_metrics() → expand_metrics()</small></div></div><div class="arrow">↓</div>
+<div class="node pending"><strong>복수 Agent이면 결합 안내 출력</strong><small>demo.py · main() — 131~132행<br>실제 결합 함수는 없음</small></div><div class="arrow">↓ 보고서 요청이면</div>
+<div class="node"><strong>3번 report · 검색어와 목차 출력</strong><small>demo.py · run_report() — 83행<br>knowledge/reports/stock_outlook.yaml</small></div>
+</div><p class="caption">온톨로지 파일이 지식과 규칙을 제공하고 Python 함수가 이를 읽어 선택합니다.</p></div></section>
+
+<section id="files"><h2>2. YAML과 Python의 역할</h2><p>YAML에는 판단에 사용할 지식과 규칙을 적고, Python 함수가 검색·분류·선택을 수행합니다. 이 예제는 분류 체계, 용어 사전, 도구와 데이터의 연결 관계를 YAML로 표현합니다.</p>
+<div class="table-wrap"><table><thead><tr><th>파일</th><th>저장하는 내용</th><th>사용하는 함수</th></tr></thead><tbody>
+<tr><td><a href="../sample/invest-agent/knowledge/vocabulary.yaml">knowledge/vocabulary.yaml</a></td><td>분류 축·허용 값·기본값·Agent 의존 관계</td><td>match_terms(), agents_for(), validate()</td></tr>
+<tr><td><a href="../sample/invest-agent/knowledge/aliases.yaml">knowledge/aliases.yaml</a></td><td>고객 표현 → 분류값</td><td>OntologyIndex.__init__(), match_terms()</td></tr>
+<tr><td><a href="../sample/invest-agent/knowledge/capabilities.yaml">knowledge/capabilities.yaml</a></td><td>담당 Agent·도구 태그·입력 출처</td><td>candidates(), agents_for(), fill_kis_params()</td></tr>
+<tr><td><a href="../sample/invest-agent/knowledge/metrics.yaml">knowledge/metrics.yaml</a></td><td>재무 지표·계정 ID·계산식·SQL 템플릿</td><td>match_metrics(), expand_metrics(), run_financial()</td></tr>
+<tr><td><a href="../sample/invest-agent/knowledge/reports/stock_outlook.yaml">knowledge/reports/stock_outlook.yaml</a></td><td>보고서에 필요한 조회와 목차</td><td>main(), run_market(), run_financial(), run_report()</td></tr>
+<tr><td><a href="../sample/invest-agent/knowledge/data_contracts.yaml">knowledge/data_contracts.yaml</a></td><td>결과의 표준 필드·매핑</td><td>현재 validate()에서 참조 검사</td></tr>
+<tr><td><a href="../sample/invest-agent/knowledge/rules/plan_rules.yaml">knowledge/rules/plan_rules.yaml</a></td><td>조회 전 검사 규칙</td><td>check_plan()에서 일부 실행</td></tr>
+<tr><td><a href="../sample/invest-agent/knowledge/rules/result_rules.yaml">knowledge/rules/result_rules.yaml</a></td><td>조회 결과 검사 규칙</td><td>실행 함수 미구현</td></tr>
+<tr><td><a href="../sample/invest-agent/knowledge/rules/combination_rules.yaml">knowledge/rules/combination_rules.yaml</a></td><td>비교·결합 검사 규칙</td><td>실행 함수 미구현</td></tr>
+<tr><td><a href="../sample/invest-agent/master/stocks.csv">master/stocks.csv</a></td><td>종목명·별칭·종목코드·DART 기업코드</td><td>OntologyIndex.__init__(), find_stocks()</td></tr>
+</tbody></table></div></section>
+
+<section id="analysis"><h2>3. 고객 질문을 어떻게 분석하는가</h2><p>예시 질문: <strong>“최근 삼성전자 외국인 순매수와 부채비율 알려줘”</strong></p><p>용어 분석과 종목 식별을 따로 수행한 뒤 <code>demo.py</code>의 <code>main()</code>에서 합칩니다.</p>
+<div class="diagram"><div class="flow"><div class="node"><strong>고객 질문</strong><small>최근 삼성전자 외국인 순매수와 부채비율 알려줘</small></div><div class="arrow">↓</div><div class="branches"><div class="node"><strong>용어 분석</strong><small>ontology/index.py · match_terms() — 37행<br>aliases.yaml로 매핑<br>vocabulary.yaml로 기본값 보완</small></div><div class="node"><strong>종목 식별</strong><small>ontology/index.py · find_stocks() — 62행<br>stocks.csv의 종목명·별칭 검색</small></div></div><div class="arrow">↓</div><div class="node"><strong>분류 결과와 종목코드를 intent에 조합</strong><small>demo.py · main() — 103~109행</small></div></div></div>
+<h3>① 용어 분석 — ontology/index.py · match_terms(), 37행</h3><p><code>knowledge/aliases.yaml</code>에 등록된 표현이 질문에 들어 있는지 찾습니다. 긴 표현부터 확인하고, 찾은 표현은 작업 문자열에서 지워 중복 매칭을 줄입니다.</p>
+<div class="table-wrap"><table><thead><tr><th>질문 속 표현</th><th>aliases.yaml의 매핑</th></tr></thead><tbody><tr><td>최근</td><td><code>time: period</code></td></tr><tr><td>외국인</td><td><code>investor_type: foreign</code>, <code>provides: investor_flow</code></td></tr><tr><td>순매수</td><td><code>measure: net_buy</code></td></tr><tr><td>부채비율</td><td><code>provides: financials</code>, <code>target: company</code></td></tr></tbody></table></div>
+<p>질문에서 찾지 못한 축에 기본값이 있으면 <code>vocabulary.yaml</code>을 보고 채웁니다. 예시에서는 행동의 기본값인 <code>action: inquire</code>가 들어갑니다.</p><pre><code>intent, hits = idx.match_terms(q)
+# intent: 분류 결과 딕셔너리
+# hits: 질문에서 실제 발견한 표현 목록</code></pre>
+<h3>② 종목 식별 — ontology/index.py · find_stocks(), 62행</h3><p><code>master/stocks.csv</code>의 종목명과 별칭을 찾습니다. 여러 기업을 비교하는 질문이면 여러 종목을 반환할 수 있습니다.</p><pre><code>삼성전자 또는 삼전
+    ↓
+name       = 삼성전자
+stock_code = 005930
+corp_code  = 00126380
+market     = KOSPI</code></pre>
+<h3>③ 결과 조합 — demo.py · main(), 103~109행</h3><p>종목을 찾으면 <code>target: stock</code>과 <code>stock_code</code>를 추가합니다.</p><pre><code>intent = {
+    "target": ["company", "stock"],
+    "provides": ["financials", "investor_flow"],
+    "time": ["period"],
+    "investor_type": ["foreign"],
+    "measure": ["net_buy"],
+    "action": ["inquire"],
+    "stock_code": ["005930"],
+}</code></pre><p><code>corp_code</code>는 intent에 추가하지 않고 종목 검색 결과 <code>stocks</code>에 보관했다가 재무 함수가 사용합니다.</p><div class="note">여기까지는 등록된 표현을 찾아 분류한 결과입니다. “최근”의 구체적인 시작일·종료일이나 요청 항목마다 다른 기간을 연결하는 기능은 아직 없습니다.</div></section>
+
+<section id="routing"><h2>4. 어떤 Agent를 선택하는가</h2><p><a href="../sample/invest-agent/ontology/index.py"><code>ontology/index.py</code></a>의 <code>candidates()</code>(74행)가 도구 후보를 찾고, <code>agents_for()</code>(95행)가 담당 Agent와 실행 순서를 정합니다.</p><div class="diagram"><div class="flow"><div class="node"><strong>intent + capabilities.yaml의 tags·agent</strong><small>ontology/index.py · candidates() — 74행</small></div><div class="arrow">↓</div><div class="node"><strong>투자자매매 API + 재무 DB 후보</strong><small>target과 provides 필수 일치 · 정의된 다른 태그 충돌 검사</small></div><div class="arrow">↓</div><div class="node"><strong>담당 Agent 수집 + 선행 의존 관계 추가</strong><small>ontology/index.py · agents_for() — 95행<br>vocabulary.yaml의 agents.*.needs 사용</small></div></div></div><p>같은 축의 여러 값 중 하나라도 일치하면 해당 축은 통과합니다. 일치한 축이 많은 도구부터 정렬하며 도구에 정의되지 않은 축은 검사하지 않습니다.</p><pre><code># 투자자매매 + 재무 질문
+{"parallel": ["market", "financial"], "then": []}
+
+# 보고서 질문
+{"parallel": ["market", "financial"], "then": ["report"]}</code></pre><p>현재 구현은 <strong>도구 후보를 찾은 다음 담당 Agent를 결정하는 방식</strong>입니다. 보고서는 <code>vocabulary.yaml</code>의 <code>report.needs: [market, financial]</code>에 따라 뒤에 배치합니다.</p></section>
+
+<section id="agents"><h2>5. 각 Agent 내부의 흐름</h2><h3>1번: 시세·투자자 Agent</h3><p>진입점: <a href="../sample/invest-agent/demo.py"><code>demo.py · run_market()</code></a>, 54행.</p><div class="diagram"><div class="flow"><div class="node"><strong>demo.py · run_market()</strong><small>일반 질문: index.py · candidates()의 market 후보 중 첫 번째<br>보고서: stock_outlook.yaml의 needs.market.apis 목록</small></div><div class="arrow">↓</div><div class="node"><strong>demo.py · fill_kis_params() — 36행</strong><small>capabilities.yaml의 inputs 읽기<br>const: 고정값 · from: 값의 출처 · same_as: 다른 입력값 재사용</small></div><div class="arrow">↓</div><div class="node"><strong>API 이름 · TR ID · 파라미터 출력</strong><small>demo.py · run_market() — 실제 HTTP 호출 없음</small></div></div></div><p>현재가 API 입력 정의와 삼성전자에 대해 구성되는 값입니다.</p><pre><code># capabilities.yaml
+FID_COND_MRKT_DIV_CODE: { const: J }
+FID_INPUT_ISCD: { from: "master.stock_code", required: true }
+
+# fill_kis_params() 결과
+{
+    "FID_COND_MRKT_DIV_CODE": "J",
+    "FID_INPUT_ISCD": "005930",
+}</code></pre>
+<h3>2번: 재무 Agent</h3><p>진입점: <a href="../sample/invest-agent/demo.py"><code>demo.py · run_financial()</code></a>, 61행.</p><div class="diagram"><div class="flow"><div class="node"><strong>영업이익률 → operating_margin</strong><small>ontology/index.py · match_metrics() — 107행<br>knowledge/metrics.yaml의 aliases</small></div><div class="arrow">↓</div><div class="node"><strong>operating_income + revenue로 분해</strong><small>ontology/index.py · expand_metrics() — 116행<br>knowledge/metrics.yaml의 formula</small></div><div class="arrow">↓</div><div class="node"><strong>계정 ID · 기업코드 · 연도 · 기준 구성</strong><small>demo.py · run_financial()<br>metrics.yaml + stocks의 corp_code</small></div><div class="arrow">↓</div><div class="node"><strong>SQL 템플릿에 값 채우기 · 계산식 출력</strong><small>demo.py · run_financial()<br>DB 조회와 실제 수치 계산은 미구현</small></div></div></div><pre><code># metrics.yaml
+operating_margin:
+  label: 영업이익률
+  aliases: [영업이익률, 영업마진, 이익률]
+  formula: operating_income / revenue * 100</code></pre><p>이 예제는 <strong>자연어 → 지표·조건 → 고정 SQL 템플릿</strong> 방식입니다. LLM이 자유롭게 SQL을 작성하지 않습니다.</p><p>“삼성전자와 SK하이닉스 작년 영업이익률 비교해줘”에서 출력한 SQL 예시는 다음과 같습니다.</p><pre><code>SELECT corp_code, bsns_year, fs_div,
+       account_id, account_nm, thstrm_amount
+FROM fin_statement
+WHERE corp_code IN ('00164779', '00126380')
+  AND bsns_year = '2025'
+  AND reprt_code = '11011'
+  AND fs_div = 'CFS'
+  AND account_id IN (
+    'dart_OperatingIncomeLoss',
+    'ifrs-full_Revenue'
+  )</code></pre><p>현재 함수는 전년도·사업보고서(<code>11011</code>)·기본 연결 기준(<code>CFS</code>)을 사용합니다. 다른 연도나 분기를 질문에서 해석하는 기능은 없습니다. SQL 문자열 치환은 출력용 데모이며, 실제 DB 실행 시에는 DB 드라이버에 맞는 파라미터 바인딩이 필요합니다.</p>
+<h3>3번: 보고서 Agent</h3><p>진입점: <a href="../sample/invest-agent/demo.py"><code>demo.py · run_report()</code></a>, 83행.</p><div class="diagram"><div class="flow"><div class="node"><strong>보고서 Agent를 then에 배치</strong><small>ontology/index.py · agents_for()</small></div><div class="arrow">↓</div><div class="node"><strong>보고서 설정 선택</strong><small>demo.py · main()<br>knowledge/reports/stock_outlook.yaml</small></div><div class="arrow">↓</div><div class="branches"><div class="node"><strong>시세 조회 준비</strong><small>demo.py · run_market()<br>현재가 + 종목별 투자자매매</small></div><div class="node"><strong>재무 조회 준비</strong><small>demo.py · run_financial()<br>매출액 + 영업이익 + 영업이익률</small></div></div><div class="arrow">↓</div><div class="node"><strong>검색어와 섹션 제목 출력</strong><small>demo.py · run_report()<br>“삼성전자 주가 전망 실적”<br>한눈에 보기 / 주가·수급 / 실적 / 전망</small></div></div></div><p><code>vocabulary.yaml</code>은 어떤 Agent를 먼저 실행할지, <code>stock_outlook.yaml</code>은 각 Agent가 어떤 API·지표를 준비할지 지정합니다. 실제 웹·DART 검색과 데이터 기반 본문 작성은 아직 없습니다.</p></section>
+
+<section id="validation"><h2>6. 검증 함수와 현재 한계</h2><div class="table-wrap"><table><thead><tr><th>위치</th><th>검사 대상</th><th>현재 동작</th></tr></thead><tbody><tr><td>ontology/validator.py · validate()</td><td>YAML 사이 참조</td><td>잘못된 분류값·Agent·지표 참조 등 검사</td></tr><tr><td>demo.py · check_plan() — 22행</td><td>개별 질문의 계획</td><td>주문 차단·시장 및 종목 슬롯 존재 여부 일부 검사</td></tr><tr><td>knowledge/rules/result_rules.yaml</td><td>조회 결과</td><td>실행 함수 없음</td></tr><tr><td>knowledge/rules/combination_rules.yaml</td><td>결합할 결과</td><td>실행 함수 없음</td></tr></tbody></table></div><p>앞선 데모 실행에서는 <strong>ERROR 0건, WARN 6건</strong>이 나왔습니다. 경고는 미확정 시장 코드와 응답 필드 관련입니다. ERROR 0건은 참조 검사 범위에서 문제가 없다는 뜻이며, 실제 API 명세·데이터의 정확성을 입증하지 않습니다.</p><ul><li><code>api_tags_cover_intent</code> 규칙은 정의되어 있지만 <code>check_plan()</code>이 실행하지 않습니다.</li><li><code>validate()</code>에서 오류를 찾아도 <code>main()</code>이 실행을 중단하지 않습니다.</li><li>복합 질문을 하위 요청별로 나누지 않아 “최근 순매수”와 “작년 부채비율”의 기간을 각각 연결하지 못합니다.</li><li>일반 시세 요청은 API 후보의 첫 번째 하나만 사용합니다.</li><li>표준 데이터 변환, 결과 검증·결합, DART 검색과 보고서 본문 생성은 추가 구현이 필요합니다.</li></ul></section>
+
+<section id="reading"><h2>코드 읽는 순서</h2><ol><li><a href="../sample/invest-agent/demo.py">demo.py · main(), 89행</a> — 전체 실행 순서</li><li><a href="../sample/invest-agent/ontology/index.py">ontology/index.py · match_terms(), 37행</a> — 질문 분류</li><li><a href="../sample/invest-agent/ontology/index.py">ontology/index.py · candidates(), 74행</a> — 도구 후보 선택</li><li><a href="../sample/invest-agent/ontology/index.py">ontology/index.py · agents_for(), 95행</a> — Agent 실행 계획</li><li><a href="../sample/invest-agent/demo.py">demo.py · run_market(), 54행부터</a> — API·SQL·보고서 준비</li></ol></section>
+<footer>대화에서 확인한 예제 코드와 실행 결과를 바탕으로 구성했습니다. 행 번호는 설명 당시 소스 기준이며 코드 수정에 따라 달라질 수 있습니다. 흐름도는 외부 라이브러리 없이 표시됩니다.</footer>
+</main></body></html>

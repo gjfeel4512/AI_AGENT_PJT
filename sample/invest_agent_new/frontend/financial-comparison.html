@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>재무제표 비교</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="financial-comparison">
+<dialog class="history" id="history" aria-labelledby="history-title"><div class="history-head"><h2 id="history-title">지난 대화</h2><button class="close-history" id="close-history" aria-label="대화 목록 닫기">×</button></div><div class="history-list" id="history-list"></div></dialog>
+<main class="app">
+<button class="back menu" id="menu" aria-label="지난 대화 열기" aria-haspopup="dialog" aria-controls="history"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+<button class="back" id="back" type="button" aria-label="메인 화면으로 돌아가기" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m0 0 6-6m-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<section class="home" id="home" aria-label="시장 지수">
+<div class="eyebrow">MARKET OVERVIEW · 예시 데이터</div>
+<div class="carousel" id="carousel" tabindex="0" role="region" aria-roledescription="캐러셀" aria-label="시장 지수. 좌우로 넘기거나 방향키를 사용하세요">
+<div class="track" id="track">
+<article class="card" aria-label="코스피"><div class="quote"><span class="value">5,669.99</span><span class="change down">▾ 1.14%</span></div><div class="name">코스피 <span class="status"></span></div></article>
+<article class="card" aria-label="코스닥"><div class="quote"><span class="value">1,128.42</span><span class="change up">▴ 0.82%</span></div><div class="name">코스닥 <span class="status"></span></div></article>
+<article class="card" aria-label="코스피 200"><div class="quote"><span class="value">752.36</span><span class="change down">▾ 1.26%</span></div><div class="name">KOSPI 200 <span class="status"></span></div></article>
+</div></div>
+<div class="dots" aria-hidden="true"><span class="dot active"></span><span class="dot"></span><span class="dot"></span></div>
+<div class="hint" id="slide-label" aria-live="polite">좌우로 넘겨 지수를 확인하세요 · 1 / 3</div>
+<div class="greeting"><h1>어떤 투자가 궁금하세요?</h1><p>시장부터 종목까지, 편하게 물어보세요.</p></div>
+</section>
+<section class="messages" id="messages" aria-label="에이전트와 대화" aria-live="polite" hidden></section>
+</main>
+<div class="composer-wrap"><form class="composer" id="form"><textarea id="input" rows="1" aria-label="메시지" placeholder="투자 에이전트에게 물어보세요"></textarea><button class="clear-input" id="clear-input" type="button" aria-label="입력 내용 지우기" hidden>×</button><button class="send" id="send" type="submit" aria-label="메시지 보내기" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 5v9a3 3 0 0 1-3 3H5m0 0 5-5m-5 5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form></div>
+<script src="app.js"></script>
+</body>
+</html>

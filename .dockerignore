@@ -2,6 +2,10 @@
 **/*.pyc
 .git/
 .env
+**/.env
+**/.env.*
+**/.venv/
+**/.deps/
 terraform/
 tests/
 *.md

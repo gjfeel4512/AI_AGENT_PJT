@@ -8,5 +8,6 @@ RUN pip install --no-cache-dir -r requirements-agent.txt
 
 COPY agent/ agent/
 COPY pipeline/ pipeline/
+COPY frontend/ frontend/
 
 ENTRYPOINT ["python", "-m", "agent.cli"]

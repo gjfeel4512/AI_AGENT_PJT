@@ -134,6 +134,23 @@ resource "aws_eks_fargate_profile" "kube_system" {
   }
 }
 
+# 2026-10-22 보안 리뷰: agent 네임스페이스에 세호님(보고서 Agent, de-ai-07) 접근을 같이
+# 두면, 그 네임스페이스에 이미 있는 agent-service/supervisor-service ServiceAccount(IRSA)를
+# 자기 파드의 serviceAccountName으로 지정해서 Bedrock/Secrets Manager 권한을 빌려 쓸 수
+# 있는 권한 상승 경로가 생긴다 - 신뢰 수준이 다른 워크로드라 네임스페이스를 분리한다.
+# default 프로필의 selector 목록에 끼워넣으면 전체 교체(기존 agent-api/supervisor-api
+# 파드 스케줄 중단 위험)가 나서, kube_system과 같은 패턴으로 별도 프로필을 둔다.
+resource "aws_eks_fargate_profile" "report_agent" {
+  cluster_name           = aws_eks_cluster.this.name
+  fargate_profile_name   = "${local.name}-report-agent"
+  pod_execution_role_arn = aws_iam_role.fargate_pod_execution.arn
+  subnet_ids             = var.private_subnet_ids
+
+  selector {
+    namespace = "report-agent"
+  }
+}
+
 # --- Fargate 파드가 실제로 속하는 EKS 생성 SG에서 Kafka/벡터DB 인바운드 허용 ---
 
 resource "aws_security_group_rule" "kafka_from_eks_pods" {

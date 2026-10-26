@@ -1,0 +1,14 @@
+{
+  "scope": "저장된 3종목 실제 API 근거 발췌에 대한 9개 수동 지정 검색 정답. 전체 원문/일반 검색 품질 또는 사실성 평가가 아님.",
+  "cases": [
+    {"company_code":"005930","query":"2026년 Q2 연결 매출액","relevant_ids":["DART-20260814003699-매출액-2026-Q2"],"reason":"당기 연결 매출 계정; 전년 비교계정 제외"},
+    {"company_code":"005930","query":"2026년 Q2 연결 영업이익","relevant_ids":["DART-20260814003699-영업이익-2026-Q2"],"reason":"당기 연결 영업이익 계정; 전년 비교계정 제외"},
+    {"company_code":"000660","query":"2026년 Q2 연결 매출액","relevant_ids":["DART-20260814003509-매출액-2026-Q2"],"reason":"당기 연결 매출 계정"},
+    {"company_code":"000660","query":"2026년 Q2 연결 영업이익","relevant_ids":["DART-20260814003509-영업이익-2026-Q2"],"reason":"당기 연결 영업이익 계정"},
+    {"company_code":"005380","query":"2026년 Q2 연결 매출액","relevant_ids":["DART-20260814003521-매출액-2026-Q2"],"reason":"당기 연결 매출 계정"},
+    {"company_code":"005380","query":"2026년 Q2 연결 영업이익","relevant_ids":["DART-20260814003521-영업이익-2026-Q2"],"reason":"당기 연결 영업이익 계정"},
+    {"company_code":"005930","query":"특허전쟁","relevant_ids":["NEWS-9eb82f66196a7631"],"reason":"제목과 요약에 특허 소송 관련 내용; 뉴스 본문은 미확보"},
+    {"company_code":"000660","query":"자기주식취득결정","relevant_ids":["DART-20260819000254"],"reason":"자기주식 취득 결정 공시 발췌"},
+    {"company_code":"005380","query":"글로벌 웹어워드","relevant_ids":["NEWS-59470155693fe975"],"reason":"그룹 웹사이트 수상 뉴스 제목/요약"}
+  ]
+}

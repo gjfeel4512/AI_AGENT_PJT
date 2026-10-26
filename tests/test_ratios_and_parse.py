@@ -2,7 +2,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from agent.financial.dart_financials import CorpInfo, FS_CONSOLIDATED, FinancialClient, parse_amount, parse_key_accounts
+from agent.financial.dart_financials import (
+    CorpInfo,
+    FS_CONSOLIDATED,
+    FinancialClient,
+    _load_company_aliases,
+    parse_amount,
+    parse_key_accounts,
+)
 from agent.financial.ratios import compute_ratio
 from tests.conftest import make_rows
 
@@ -47,6 +54,19 @@ def test_compute_ratio_missing_or_zero_is_not_guessed():
 def test_compute_ratio_unknown_type():
     with pytest.raises(ValueError):
         compute_ratio("per", {})
+
+
+def test_load_company_aliases_parses_nickname_and_prefix_rows(tmp_path):
+    # 팀원이 코드 수정 없이 CSV 한 줄만 추가해도 반영되는지 - 별칭을 하드코딩에서 뺀 이유.
+    path = tmp_path / "company_aliases.csv"
+    path.write_text(
+        "type,key,value\nnickname,현대차,현대자동차\nprefix,SK,에스케이\ngroup,삼성,삼성전자|삼성생명\n",
+        encoding="utf-8",
+    )
+    nicknames, prefixes, groups = _load_company_aliases(path)
+    assert nicknames == {"현대차": "현대자동차"}
+    assert prefixes == (("SK", "에스케이"),)
+    assert groups == {"삼성": ["삼성전자", "삼성생명"]}
 
 
 def test_corp_index_includes_unlisted_companies(tmp_path):

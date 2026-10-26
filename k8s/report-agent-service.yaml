@@ -1,0 +1,58 @@
+# Isolated report service. Existing agent/supervisor workloads are not selected or changed.
+# Runtime Secret provisioning requires explicit credential-transfer approval.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: report-service, namespace: report-agent}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: report-agent-api, namespace: report-agent, labels: {app: report-agent-api}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: report-agent-api}}
+  strategy: {type: RollingUpdate, rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}
+  template:
+    metadata: {labels: {app: report-agent-api}}
+    spec:
+      serviceAccountName: report-service
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001}
+      containers:
+        - name: report
+          image: 827913617635.dkr.ecr.us-west-1.amazonaws.com/financeagent-dev-report-agent@sha256:55f2ce01fa24df3f4925ff255f15a59b8ee692a1ec2649d33ab11db0a9e252f8
+          ports: [{name: http, containerPort: 8000}]
+          envFrom: [{secretRef: {name: report-agent-runtime, optional: false}}]
+          env:
+            - {name: FINANCE_ENABLE_PAID_SERVICE, value: "1"}
+            - {name: FINANCE_AWS_REGION, value: us-east-1}
+            - {name: FINANCE_BEDROCK_MODEL_ID, value: us.anthropic.claude-sonnet-5}
+            - {name: FINANCE_MAX_SECONDS, value: "300"}
+            - {name: FINANCE_MAX_LLM_CALLS, value: "4"}
+            - {name: FINANCE_DATA_HTTP_CALLS, value: "30"}
+            - {name: LANGSMITH_TRACING, value: "false"}
+            - {name: LANGCHAIN_TRACING_V2, value: "false"}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources:
+            requests: {cpu: "500m", memory: "1Gi"}
+            limits: {cpu: "500m", memory: "2Gi"}
+          startupProbe: {httpGet: {path: /health, port: http}, periodSeconds: 5, failureThreshold: 24}
+          readinessProbe: {httpGet: {path: /health, port: http}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /health, port: http}, periodSeconds: 20, failureThreshold: 3}
+          volumeMounts:
+            - {name: outputs, mountPath: /app/outputs}
+            - {name: cache, mountPath: /app/data/cache}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: outputs, emptyDir: {}}
+        - {name: cache, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: report-agent-api, namespace: report-agent, labels: {app: report-agent-api}}
+spec:
+  type: ClusterIP
+  selector: {app: report-agent-api}
+  ports: [{name: http, port: 8000, targetPort: http}]
+

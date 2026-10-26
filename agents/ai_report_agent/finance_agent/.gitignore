@@ -1,0 +1,12 @@
+.venv/
+.deps/
+__pycache__/
+.pytest_cache/
+.env
+outputs/
+data/cache/
+data/captured/
+
+# Local test artifacts and service session logs
+.qa_*/
+service-session.*.log

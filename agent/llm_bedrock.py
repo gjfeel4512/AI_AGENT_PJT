@@ -1,16 +1,9 @@
 """Bedrock Converse API를 Anthropic Messages API 모양(messages.create -> .content/.stop_reason)으로 감싼 어댑터.
-
-Converse API는 Bedrock에 올라간 모델이면 어떤 공급사든(Amazon Nova, Anthropic Claude 등) 같은
-요청/응답 모양(system/messages/toolConfig, output.message/stopReason)을 쓰므로, 이 어댑터는
-모델 공급사와 무관하게 동작한다 - 실제로 Nova와 Claude 둘 다 같은 코드로 호출해서 확인함.
-
-2026-10-13엔 Claude가 이 계정 공유 IAM 정책의 aws-marketplace:* 누락으로 막혀있다고 보고
-Nova로 전환했는데, 2026-10-14에 agent-service IAM 역할로 직접 재검증해보니 틀린 진단이었음
-- 그 역할 정책에 Claude ARN을 애초에 안 넣었던 것뿐. 지금은 Claude로 전환(terraform/envs/dev).
+Converse API는 모델 공급사(Nova, Claude 등)와 무관하게 같은 요청/응답 모양을 쓰므로 어느 쪽이든 동작한다.
 
 사용법: .env에 LLM_PROVIDER=bedrock, BEDROCK_MODEL_ID=<크로스리전 추론 프로필 ID>
-(on-demand invocation은 지원 안 해서 us./global. 접두사 프로필 ID를 써야 함,
-예: us.anthropic.claude-haiku-4-5-20251001-v1:0), BEDROCK_REGION=us-west-1.
+(on-demand invocation 미지원이라 us./global. 접두사 필요, 예: us.anthropic.claude-haiku-5-5),
+BEDROCK_REGION=us-west-1.
 """
 from __future__ import annotations
 
@@ -99,7 +92,7 @@ class _MessagesAPI:
 
 
 class BedrockLLM:
-    """anthropic.Anthropic()을 대체하는 Bedrock Converse API 클라이언트 (Nova Lite/Pro 전용)."""
+    """anthropic.Anthropic()을 대체하는 Bedrock Converse API 클라이언트."""
 
     def __init__(self, model: str = "us.amazon.nova-lite-v1:0", region: str = BEDROCK_REGION):
         client = boto3.client("bedrock-runtime", region_name=region)

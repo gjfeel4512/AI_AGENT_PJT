@@ -1,0 +1,459 @@
+{
+  "label": "실제 공개자료·AI 초안",
+  "company_name": "현대자동차",
+  "company_code": "005380",
+  "as_of": "2026-10-06",
+  "data_scope": "뉴스 최근 7일, 주요 공시 최근 90일(기준일 포함); 실적은 기준일까지 공개된 최신 기간 및 전년 동기",
+  "summary": [
+    {
+      "text": "현대자동차(005380)의 2026년 2분기 연결 매출액은 492,153.28억원으로 전년동기(482,866.77억원) 대비 1.92% 증가했다.",
+      "kind": "fact",
+      "source_ids": [
+        "DART-20260814003521-매출액-2026-Q2",
+        "DART-20260814003521-매출액-2025-Q2"
+      ]
+    },
+    {
+      "text": "같은 기간 연결 영업이익은 28,508.88억원으로 전년동기(36,015.97억원) 대비 20.84% 감소했다.",
+      "kind": "fact",
+      "source_ids": [
+        "DART-20260814003521-영업이익-2026-Q2",
+        "DART-20260814003521-영업이익-2025-Q2"
+      ]
+    }
+  ],
+  "financials": [
+    {
+      "metric": "영업이익",
+      "current": "28508.88",
+      "previous": "36015.97",
+      "yoy_percent": "-20.84",
+      "unit": "억원",
+      "basis": "연결",
+      "period": "분기",
+      "year": 2026,
+      "quarter": 2,
+      "source_ids": [
+        "DART-20260814003521-영업이익-2026-Q2",
+        "DART-20260814003521-영업이익-2025-Q2"
+      ],
+      "note": "Python 계산: (당기-전년)/abs(전년)*100"
+    },
+    {
+      "metric": "매출액",
+      "current": "492153.28",
+      "previous": "482866.77",
+      "yoy_percent": "1.92",
+      "unit": "억원",
+      "basis": "연결",
+      "period": "분기",
+      "year": 2026,
+      "quarter": 2,
+      "source_ids": [
+        "DART-20260814003521-매출액-2026-Q2",
+        "DART-20260814003521-매출액-2025-Q2"
+      ],
+      "note": "Python 계산: (당기-전년)/abs(전년)*100"
+    }
+  ],
+  "issues": [
+    {
+      "text": "매출 증가와 영업이익 감소가 함께 나타나 수익성 변화를 확인할 필요가 있다. 구체적 원인은 확보한 자료에서 확인되지 않는다.",
+      "kind": "interpretation",
+      "source_ids": [
+        "DART-20260814003521-영업이익-2026-Q2",
+        "DART-20260814003521-매출액-2026-Q2",
+        "DART-20260814003521-영업이익-2025-Q2",
+        "DART-20260814003521-매출액-2025-Q2"
+      ]
+    },
+    {
+      "text": "2026년 9월 글로벌 판매실적은 30만 7,998대로 전년동월 대비 16.0% 감소했으며, 국내(-25.7%)와 해외(-13.9%) 모두 감소했다. 1~9월 누적 판매도 전년동기 대비 7.0% 감소했다.",
+      "kind": "fact",
+      "source_ids": [
+        "DART-20261001800412"
+      ]
+    }
+  ],
+  "positives": [
+    {
+      "text": "2026년 2분기 연결 매출액은 전년동기 대비 1.92% 증가했다.",
+      "kind": "fact",
+      "source_ids": [
+        "DART-20260814003521-매출액-2026-Q2",
+        "DART-20260814003521-매출액-2025-Q2"
+      ]
+    },
+    {
+      "text": "울산공장을 미래차 생산 거점으로 재편하는 작업이 진행 중이라는 보도가 있으며, 새만금 투자 등 그룹 차원의 미래산업 투자 관련 지역 뉴스도 확인된다. 다만 이는 제목·요약 수준의 보도로 세부 내용은 확인되지 않았다.",
+      "kind": "fact",
+      "source_ids": [
+        "NEWS-74bf0a1189eefcf3",
+        "NEWS-1c1c6949cc22f4d5"
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "text": "2026년 2분기 연결 영업이익이 전년동기 대비 20.84% 감소했다.",
+      "kind": "fact",
+      "source_ids": [
+        "DART-20260814003521-영업이익-2026-Q2",
+        "DART-20260814003521-영업이익-2025-Q2"
+      ]
+    },
+    {
+      "text": "2026년 9월 글로벌 판매대수가 전년동월 대비 16.0% 감소(국내 -25.7%, 해외 -13.9%)했고, 1~9월 누적 판매도 전년동기 대비 7.0% 감소해 판매 모멘텀 둔화가 관측된다.",
+      "kind": "interpretation",
+      "source_ids": [
+        "DART-20261001800412"
+      ]
+    }
+  ],
+  "watch_items": [
+    "영업이익 감소의 구체적 원인과 부문별 실적을 추가 확인",
+    "월별 판매 감소의 원인 및 후속 공시 확인",
+    "울산공장 재편·그룹 투자 보도 원문과 회사별 투자 범위 확인"
+  ],
+  "uncertainties": [
+    "구조 및 source_id 검사는 사실성의 완전한 검증이 아님",
+    "주요 공시는 최대 6건 선택; 전체 공시 목록은 아님",
+    "20261001800412: 공시 원문 발췌 1289자; 전체 문서를 읽은 것은 아님",
+    "20260901800400: 공시 원문 발췌 1286자; 전체 문서를 읽은 것은 아님",
+    "뉴스 최대 8건 선택; 전체 기간 기사 확보를 보장하지 않음",
+    "일부 기사는 제목·검색 요약만 확보했으며 본문을 읽지 않음",
+    "작성 후 근거 발췌와 회사 관련성을 수동 대조하여 일부 표현·출처를 보완함; 추가 LLM 호출 없음. 원문 전체 사실 검증은 아님"
+  ],
+  "sources": [
+    {
+      "source_id": "DART-20260814003521-영업이익-2025-Q2",
+      "company_code": "005380",
+      "kind": "financial",
+      "title": "2025년 Q2 연결 영업이익 (2026년 보고서의 비교계정 포함)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003521",
+      "published_at": "2026-08-14T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.674082+09:00",
+      "coverage": "body",
+      "content": "OpenDART 구조화 재무계정. 2025년 Q2 연결 분기 영업이익 36015.97억원. 원본 필드 frmtrm_q_amount; 접수번호 20260814003521; 비교값은 같은 보고서에 공개된 값.",
+      "event_id": "DART-20260814003521-영업이익-2025-Q2",
+      "financial": {
+        "metric": "영업이익",
+        "value": "36015.97",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2025,
+        "quarter": 2,
+        "period": "분기"
+      },
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "DART-20260814003521-매출액-2025-Q2",
+      "company_code": "005380",
+      "kind": "financial",
+      "title": "2025년 Q2 연결 매출액 (2026년 보고서의 비교계정 포함)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003521",
+      "published_at": "2026-08-14T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.674082+09:00",
+      "coverage": "body",
+      "content": "OpenDART 구조화 재무계정. 2025년 Q2 연결 분기 매출액 482866.77억원. 원본 필드 frmtrm_q_amount; 접수번호 20260814003521; 비교값은 같은 보고서에 공개된 값.",
+      "event_id": "DART-20260814003521-매출액-2025-Q2",
+      "financial": {
+        "metric": "매출액",
+        "value": "482866.77",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2025,
+        "quarter": 2,
+        "period": "분기"
+      },
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "DART-20260814003521-영업이익-2026-Q2",
+      "company_code": "005380",
+      "kind": "financial",
+      "title": "2026년 Q2 연결 영업이익 (2026년 보고서의 비교계정 포함)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003521",
+      "published_at": "2026-08-14T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.674082+09:00",
+      "coverage": "body",
+      "content": "OpenDART 구조화 재무계정. 2026년 Q2 연결 분기 영업이익 28508.88억원. 원본 필드 thstrm_amount; 접수번호 20260814003521; 비교값은 같은 보고서에 공개된 값.",
+      "event_id": "DART-20260814003521-영업이익-2026-Q2",
+      "financial": {
+        "metric": "영업이익",
+        "value": "28508.88",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2026,
+        "quarter": 2,
+        "period": "분기"
+      },
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "DART-20260814003521-매출액-2026-Q2",
+      "company_code": "005380",
+      "kind": "financial",
+      "title": "2026년 Q2 연결 매출액 (2026년 보고서의 비교계정 포함)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003521",
+      "published_at": "2026-08-14T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.674082+09:00",
+      "coverage": "body",
+      "content": "OpenDART 구조화 재무계정. 2026년 Q2 연결 분기 매출액 492153.28억원. 원본 필드 thstrm_amount; 접수번호 20260814003521; 비교값은 같은 보고서에 공개된 값.",
+      "event_id": "DART-20260814003521-매출액-2026-Q2",
+      "financial": {
+        "metric": "매출액",
+        "value": "492153.28",
+        "unit": "억원",
+        "basis": "연결",
+        "year": 2026,
+        "quarter": 2,
+        "period": "분기"
+      },
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "DART-20261001800412",
+      "company_code": "005380",
+      "kind": "disclosure",
+      "title": "영업(잠정)실적(공정공시)              ",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261001800412",
+      "published_at": "2026-10-01T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.651871+09:00",
+      "coverage": "body",
+      "content": "현대자동차/영업(잠정)실적(공정공시)/(2026.10.01)영업(잠정)실적(공정공시) 영업(잠정)실적(공정공시) 실적기간 당기실적 2026-09-01 ~ 2026-09-30 전기실적 2026-08-01 ~ 2026-08-31 전년동기실적 2025-09-01 ~ 2025-09-30 당기누계실적 2026-01-01 ~ 2026-09-30 전년동기누적실적 2025-01-01 ~ 2025-09-30 ※ 동 정보는 잠정치로서 향후 확정치와는 다를 수 있음. 1. 실적내용 단위 : 백만원, % 구분 당기실적 전기실적 전기대비 전년동기실적 전년동기대비 (-) (-) 증감율(%) 흑자적자전환여부 (-) 증감율(%) 흑자적자전환여부 매출액 당해실적 - - - - - - - 누계실적 - - - - - - - 영업이익 당해실적 - - - - - - - 누계실적 - - - - - - - 법인세비용차감전계속사업이익 당해실적 - - - - - - - 누계실적 - - - - - - - 당기순이익 당해실적 - - - - - - - 누계실적 - - - - - - - 구분(단위:대,%) 당기실적 (2026년9월) 전기실적 (2026년8월) 전기대비 증감율(%) 흑자적자전환여부 전년동기실적 (2025년9월) 전년동기 대비 증감율(%) 흑자적자전환여부 국내 49,022 34,333 42.8 - 66,001 -25.7 - 해외 258,976 257,645 0.5 - 300,730 -13.9 - 계 307,998 291,978 5.5 - 366,731 -16.0 - 구분(단위:대,%) 당기누적 (2026년 1~9월) - - 흑자적자전환여부 전년동기누적 (2025년 1~9월) 전년동기 누적대비 증감율(%) 흑자적자전환여부 국내 448,181 - - - 535,458 -16.3 - 해외 2,438,582 - - - 2,569,888 -5.1 - 계 2,886,763 - - - 3,105,346 -7.0 - 2. 정보제공내역 정보제공자 커뮤니케이션센터 정보제공대상자 언론사 등 정보제공(예정)일자 공정공시 이후 정보제공(예정)시간 공정공시 이후 행사명(장소) 보도자료 배포 등 3. 연락처 관련부서 커뮤니케이션센터 전화번호 02-3464-2149 4. 기타 투자판단과 관련한 중요사항 ◎ 판매실적 주요내용 - '26년 9월 전 세계 시장서 총 30만 7,998대 판매, 전년 동월 대비 16.0% 감소 ·국내 시장서 4만 9,022대 판매, 전년 동월 대비 25.7% 감소 ·해외 시장서 25만 8,976대 판매, 전년 동월 대비 13.9% 감소 ※ 기타 세부내용은 첨부의 보도자료를 참조하시기 바랍니다. ※ 관련공시 -",
+      "event_id": "영업잠정실적공정공시",
+      "financial": null,
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "DART-20260723800315",
+      "company_code": "005380",
+      "kind": "disclosure",
+      "title": "연결재무제표기준영업(잠정)실적(공정공시)              ",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260723800315",
+      "published_at": "2026-07-23T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.669563+09:00",
+      "coverage": "title",
+      "content": "연결재무제표기준영업(잠정)실적(공정공시)              ",
+      "event_id": "연결재무제표기준영업잠정실적공정공시",
+      "financial": null,
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "NEWS-400a3eb8c47f6cca",
+      "company_code": "005380",
+      "kind": "news",
+      "title": "조선 협력하자며 파견된 센터 직원, 비자 안내주는 美",
+      "url": "https://www.hankyung.com/article/2026100663211",
+      "published_at": "2026-10-06T17:39:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.645828+09:00",
+      "coverage": "summary",
+      "content": "지난해 조지아주 애틀랜타에서 미국 이민세관단속국(ICE)이 현대자동차 협력사를 급습해 직원들을 연행한 사건 이후 한국 정부와 기업 관계자는 이전처럼 ESTA로 업무를 보는 데 대한 부담이 크다. 이와 관련해...",
+      "event_id": "조선협력하자며파견된센터직원비자안내주는美",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "DART-20260814003521",
+      "company_code": "005380",
+      "kind": "disclosure",
+      "title": "반기보고서 (2026.06)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260814003521",
+      "published_at": "2026-08-14T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.669563+09:00",
+      "coverage": "title",
+      "content": "반기보고서 (2026.06)",
+      "event_id": "반기보고서202606",
+      "financial": null,
+      "published_precision": "date",
+      "provider": "opendart"
+    },
+    {
+      "source_id": "NEWS-1c1c6949cc22f4d5",
+      "company_code": "005380",
+      "kind": "news",
+      "title": "\"지난 100일간 성장토대 다져\"... 민선9기 전북도, 이제는 '체감성장'으...",
+      "url": "http://www.jeollailbo.com/news/articleView.html?idxno=812971",
+      "published_at": "2026-10-06T17:34:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.645828+09:00",
+      "coverage": "summary",
+      "content": "현대자동차 그룹의 새만금 투자와 7368억원 규모 피지컬AI·로봇 국가 프로젝트, 반도체 소재·부품·장비 특화단지 등이 대표적이다. 그린수소 플랫폼과 첨단로봇 파운드리, 농생명바이오도 정부의 지방주도 성장전략에...",
+      "event_id": "지난100일간성장토대다져민선9기전북도이제는체감성장으",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-74bf0a1189eefcf3",
+      "company_code": "005380",
+      "kind": "news",
+      "title": "[단독] 현대 차 울산공장 '미래車 메카' 속도전",
+      "url": "https://www.mk.co.kr/article/12169542",
+      "published_at": "2026-10-06T17:43:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.644478+09:00",
+      "coverage": "summary",
+      "content": "韓美 생산차종 리밸런싱 미국서 팰리세이드 생산 확대 울산 1공장 재건축 속도낼듯 코나·GV70은 2공장으로 이관 현대자동차 가 소형 스포츠유틸리티차량(SUV)인 코나의 생산공장 이전을 시작으로 울산 공장을 미래차 핵심...",
+      "event_id": "단독현대차울산공장미래車메카속도전",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-8600e4089c180dcb",
+      "company_code": "005380",
+      "kind": "news",
+      "title": "이원택 지사 취임 100일... \"도민체감성장··· 이제 시작\"",
+      "url": "http://www.jeollailbo.com/news/articleView.html?idxno=812970",
+      "published_at": "2026-10-06T17:32:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.645828+09:00",
+      "coverage": "summary",
+      "content": "미래산업 분야에서는 현대자동차 그룹의 새만금 투자에 필요한 전력·용수·교통과 부지·인허가 등을 지원하고, 피지컬AI·로봇 국가 프로젝트와 반도체 소재·부품·장비 특화단지 조성을 본격화한다. 그린수소 플랫폼과...",
+      "event_id": "이원택지사취임100일도민체감성장이제시작",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-9d203eb92065c392",
+      "company_code": "005380",
+      "kind": "news",
+      "title": "새만금공항 신속 건설, 항소심 현명한 판단 촉구",
+      "url": "http://www.jeollailbo.com/news/articleView.html?idxno=812960",
+      "published_at": "2026-10-06T17:34:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.645828+09:00",
+      "coverage": "summary",
+      "content": "특히 현대자동차 그룹의 대규모 투자를 계기로 새만금이 로봇·AI·수소 등 미래산업의 성장거점으로 부상하고 있는 만큼 기업과 인력, 물류를 연결할 공항 건설이 더욱 중요하다는 게 전북도당의 설명이다. 하지만...",
+      "event_id": "새만금공항신속건설항소심현명한판단촉구",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-a521cef9934322aa",
+      "company_code": "005380",
+      "kind": "news",
+      "title": "배충식 KAIST 총장 \"중국이 가장 무서워…LLM 다음으로 피지컬AI 준비해...",
+      "url": "https://www.hankyung.com/article/2026100662481",
+      "published_at": "2026-10-06T17:38:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.645828+09:00",
+      "coverage": "summary",
+      "content": "충남대 항공우주공학과 교수 △1998년 KAIST 기계공학과 교수 △2011~2012년 현대자동차 기술고문 △2019~2021년 KAIST 공과대학장 △2019년 한국공학한림원 정회원 △2024년 한국전력공사 석좌교수 △2026년 KAIST 총장",
+      "event_id": "배충식kaist총장중국이가장무서워llm다음으로피지컬ai준비해",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-f9694c9033a282ed",
+      "company_code": "005380",
+      "kind": "news",
+      "title": "[카드] 현대 차그룹, 익스플로라토리움과 기초과학 체험 전시 개최",
+      "url": "http://www.smarttimes.co.kr/news/articleView.html?idxno=49495",
+      "published_at": "2026-10-06T17:32:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.645828+09:00",
+      "coverage": "summary",
+      "content": "현대자동차 그룹은 오는 12월 15일까지 현대 모터스튜디오 서울에서 체험형 과학 전시 '해브 펀 위드 사이언스'를 개최한다고 6일 밝혔다.",
+      "event_id": "카드현대차그룹익스플로라토리움과기초과학체험전시개최",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "NEWS-59470155693fe975",
+      "company_code": "005380",
+      "kind": "news",
+      "title": "현대 차그룹 공식 웹사이트, 글로벌 웹어워드서 ‘최고상’ 수상",
+      "url": "https://www.donga.com/news/Economy/article/all/20261006/134795758/2",
+      "published_at": "2026-10-06T17:41:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.645828+09:00",
+      "coverage": "summary",
+      "content": "현대자동차 그룹 공식 웹사이트가 글로벌 웹·디지털 분야 주요 시상식에서 잇달아 수상하며 디지털 커뮤니케이션 경쟁력을 인정받았다. 현대차그룹은 미국 웹 마케팅 협회(WMA)가 주관하는 ‘2026 웹어워드 컴페티션’...",
+      "event_id": "현대차그룹공식웹사이트글로벌웹어워드서최고상수상",
+      "financial": null,
+      "published_precision": "datetime",
+      "provider": "naver"
+    },
+    {
+      "source_id": "DART-20260723000599",
+      "company_code": "005380",
+      "kind": "disclosure",
+      "title": "주요사항보고서(자기주식처분결정)",
+      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260723000599",
+      "published_at": "2026-07-23T00:00:00+09:00",
+      "event_date": null,
+      "collected_at": "2026-10-06T17:55:01.669563+09:00",
+      "coverage": "title",
+      "content": "주요사항보고서(자기주식처분결정)",
+      "event_id": "주요사항보고서자기주식처분결정",
+      "financial": null,
+      "published_precision": "date",
+      "provider": "opendart"
+    }
+  ],
+  "execution": {
+    "mode": "live",
+    "tools": [
+      "identify",
+      "news",
+      "disclosure",
+      "financial",
+      "search",
+      "financial",
+      "search"
+    ],
+    "tool_calls": 7,
+    "llm_calls": 1,
+    "paid_llm_calls": 1,
+    "tokens": {
+      "input_tokens": 8574,
+      "output_tokens": 1489,
+      "total_tokens": 10063
+    },
+    "collected_documents": 18,
+    "evidence_characters": 10142,
+    "cache_hits": 0,
+    "elapsed_seconds": 18.938,
+    "trace": [
+      "collect",
+      "check:[('financial', 'previous_year')]",
+      "additional:[('financial', 'previous_year')]",
+      "check:[]",
+      "write",
+      "validate",
+      "save"
+    ],
+    "model_provider": "BedrockModel",
+    "search_provider": "PgVectorSearch",
+    "http_calls": 0,
+    "http_cache_hits": 7,
+    "embedding_calls": 20
+  },
+  "analysis_status": {
+    "positives": "supported",
+    "risks": "supported"
+  }
+}

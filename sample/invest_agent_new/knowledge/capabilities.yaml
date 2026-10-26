@@ -1,0 +1,94 @@
+# ─────────────────────────────────────────────────────────────
+# capabilities.yaml : API마다 온톨로지 분류 태그를 붙인 카탈로그
+#   - tags   : 이 도구가 처리할 수 있는 요청의 분류표 (외부 API에 전송하는 파라미터가 아님)
+#              kis_planner.py의 candidates()가 질문의 intent와 비교해 도구 후보를 찾는다.
+#              키와 허용 값은 knowledge/vocabulary.yaml에 정의한다.
+#              예: "삼성전자 현재가 알려줘"
+#                  → target=stock, provides=price, time=realtime, action=inquire
+#                  → 같은 분류를 가진 kis.inquire_price가 후보가 된다.
+#              [stock, company]처럼 값이 여러 개면 모두 필수라는 뜻이 아니라 지원 범위다.
+#              태그에 없는 축은 현재 candidates()에서 검사하지 않는다.
+#   - inputs : 파라미터를 어디서 채우는지 (from) 와 기본값
+#   - output : data_contracts.yaml 의 표준 형태 이름
+#   - screen : 결과와 함께 보여 줄 HTS/MTS 화면 번호
+# 출처: 한국투자증권 open-trading-api (examples_llm/domestic_stock)
+# ─────────────────────────────────────────────────────────────
+version: 0.1.0
+
+apis:
+  kis.investor_time_by_market:
+    agent: market
+    name: 시장별 투자자매매동향(시세)
+    provider: KIS
+    path: /uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market
+    tr_id: FHPTJ04030000
+    tags:
+      target: [market]  # target=조회 대상: 개별 종목이 아니라 코스피·코스닥 같은 시장
+      provides: [investor_flow]  # provides=제공 정보: 투자자별 매수·매도 등 매매 동향
+      time: [realtime]  # time=시간 형태: 현재·장중 정보 (실제 최신성 검사는 별도)
+      investor_type: [foreign, institution, individual]  # investor_type=투자자 구분: 외국인·기관·개인
+      action: [inquire]  # action=행동: 조회 요청 처리
+    inputs:
+      FID_INPUT_ISCD:   { from: "markets.{market}.codes.kis_market_time", required: true }   # KIS 예제값 999, 실제 코드표 확인 필요
+      FID_INPUT_ISCD_2: { from: "markets.{market}.codes.kis_sector_time", required: true }   # KIS 예제값 S001, 확인 필요
+    output: investor_flow
+    screen: "0403"            # 한국투자 HTS 시장별 시간동향
+
+  kis.investor_daily_by_market:
+    agent: market
+    name: 시장별 투자자매매동향(일별)
+    provider: KIS
+    path: /uapi/domestic-stock/v1/quotations/inquire-investor-daily-by-market
+    tr_id: FHPTJ04040000
+    tags:
+      target: [market]  # target=조회 대상: 개별 종목이 아니라 코스피·코스닥 같은 시장
+      provides: [investor_flow]  # provides=제공 정보: 투자자별 매수·매도 등 매매 동향
+      time: [daily, period]  # time=시간 형태: 일별·기간 요청의 후보 (날짜 범위 구성은 별도)
+      investor_type: [foreign, institution, individual]  # investor_type=투자자 구분: 외국인·기관·개인
+      action: [inquire]  # action=행동: 조회 요청 처리
+    inputs:
+      FID_COND_MRKT_DIV_CODE: { const: U }
+      FID_INPUT_ISCD:   { from: "markets.{market}.codes.kis_sector", required: true }
+      FID_INPUT_DATE_1: { from: "date", default: today, format: YYYYMMDD }
+      FID_INPUT_ISCD_1: { from: "markets.{market}.codes.kis_market", required: true }
+      FID_INPUT_DATE_2: { same_as: FID_INPUT_DATE_1 }
+      FID_INPUT_ISCD_2: { from: "markets.{market}.codes.kis_sector", required: true }
+    output: investor_flow
+    screen: "0404"            # 한국투자 HTS 시장별 일별동향
+
+  kis.investor_by_stock_daily:
+    agent: market
+    name: 종목별 투자자매매동향(일별)
+    provider: KIS
+    path: /uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily
+    tr_id: FHPTJ04160001
+    tags:
+      target: [stock]  # target=조회 대상: 삼성전자 같은 개별 종목
+      provides: [investor_flow]  # provides=제공 정보: 투자자별 매수·매도 등 매매 동향
+      time: [daily, period]  # time=시간 형태: 일별·기간 요청의 후보 (날짜 범위 구성은 별도)
+      investor_type: [foreign, institution, individual]  # investor_type=투자자 구분: 외국인·기관·개인
+      action: [inquire]  # action=행동: 조회 요청 처리
+    inputs:
+      FID_COND_MRKT_DIV_CODE: { const: J }                       # J:KRX, NX:NXT, UN:통합
+      FID_INPUT_ISCD:   { from: "master.stock_code", required: true }
+      FID_INPUT_DATE_1: { from: "date", default: today, format: YYYYMMDD }
+      FID_ORG_ADJ_PRC:  { const: "" }
+      FID_ETC_CLS_CODE: { const: "" }
+    output: investor_flow
+
+  kis.inquire_index_price:
+    agent: market
+    name: 국내업종 현재지수
+    provider: KIS
+    path: /uapi/domestic-stock/v1/quotations/inquire-index-price
+    tr_id: FHPUP02100000
+    tags:
+      target: [sector]
+      provides: [price]
+      time: [realtime]
+      action: [inquire]
+    inputs:
+      FID_COND_MRKT_DIV_CODE: { const: U }
+      FID_INPUT_ISCD: { from: master.sector_code, required: true }
+    output: index_quote
+    source: https://github.com/koreainvestment/open-trading-api/blob/main/examples_llm/domestic_stock/inquire_index_price/inquire_index_price.py

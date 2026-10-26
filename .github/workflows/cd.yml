@@ -6,7 +6,10 @@ name: CD
     paths:
       - "agent/**"
       - "pipeline/**"
+      - "frontend/**"
       - "requirements-agent.txt"
+      - "sample/invest_agent_new/**"
+      - "agents/ai_report_agent/finance_agent/**"
   workflow_dispatch: # Actions 탭에서 수동 트리거 - path 필터에 안 걸리는 워크플로우 자체 수정 테스트용
 
 permissions:
@@ -17,8 +20,40 @@ jobs:
   test:
     uses: ./.github/workflows/ci.yml
 
-  build-and-push:
+  changes:
     needs: test
+    runs-on: ubuntu-latest
+    # 이 job은 git diff만 읽으면 돼서 AWS(id-token)는 필요 없다 - 워크플로우 레벨 기본값을
+    # 덮어써서 최소권한으로 좁힌다.
+    permissions:
+      contents: read
+    outputs:
+      agent: ${{ steps.filter.outputs.agent }}
+      supervisor: ${{ steps.filter.outputs.supervisor }}
+      report_agent: ${{ steps.filter.outputs.report_agent }}
+    steps:
+      - uses: actions/checkout@v4
+      # 한 push에 여러 경로가 같이 바뀌어도, 실제로 바뀐 이미지만 빌드/푸시한다 - 그래야
+      # 예를 들어 agent/만 고친 커밋에서 supervisor:latest 태그가 무의미하게 또 갱신되지 않는다.
+      # 서드파티 액션은 태그가 아니라 커밋 SHA로 고정(보안 리뷰 반영) - 아래는 v3.0.2.
+      - uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
+        id: filter
+        with:
+          filters: |
+            agent:
+              - "agent/**"
+              - "pipeline/**"
+              - "frontend/**"
+              - "requirements-agent.txt"
+            supervisor:
+              - "sample/invest_agent_new/**"
+              - "frontend/**"
+            report_agent:
+              - "agents/ai_report_agent/finance_agent/**"
+
+  build-and-push:
+    needs: changes
+    if: needs.changes.outputs.agent == 'true'
     runs-on: ubuntu-latest
     # 워크플로우 레벨 permissions가 OIDC(id-token)에 제대로 안 먹는 경우가 있어서
     # (특히 다른 job이 reusable workflow를 호출할 때) job에도 명시적으로 중복 선언 -
@@ -32,7 +67,8 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           # terraform output github_actions_role_arn (terraform/envs/dev) 로 확인한 값.
-          # ECR push 권한만 있음(최소권한) - EKS/RDS 등 다른 건 전혀 못 건드림.
+          # ECR push 권한만 있음(최소권한). agent/supervisor/report-agent 3개 리포지토리로
+          # 범위가 넓혀져 있다(terraform/modules/cicd) - EKS/RDS 등 다른 건 전혀 못 건드림.
           role-to-assume: arn:aws:iam::827913617635:role/financeagent-dev-github-actions-ecr-push
           aws-region: us-west-1
       - uses: aws-actions/amazon-ecr-login@v2
@@ -44,3 +80,49 @@ jobs:
             .
           docker push ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-agent:latest
           docker push ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-agent:${{ github.sha }}
+
+  build-and-push-supervisor:
+    needs: changes
+    if: needs.changes.outputs.supervisor == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::827913617635:role/financeagent-dev-github-actions-ecr-push
+          aws-region: us-west-1
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr-login
+      - run: |
+          docker build -f sample/invest_agent_new/Dockerfile \
+            -t ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-supervisor:latest \
+            -t ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-supervisor:${{ github.sha }} \
+            .
+          docker push ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-supervisor:latest
+          docker push ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-supervisor:${{ github.sha }}
+
+  build-and-push-report-agent:
+    needs: changes
+    if: needs.changes.outputs.report_agent == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::827913617635:role/financeagent-dev-github-actions-ecr-push
+          aws-region: us-west-1
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr-login
+      - run: |
+          docker build \
+            -t ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-report-agent:latest \
+            -t ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-report-agent:${{ github.sha }} \
+            agents/ai_report_agent/finance_agent
+          docker push ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-report-agent:latest
+          docker push ${{ steps.ecr-login.outputs.registry }}/financeagent-dev-report-agent:${{ github.sha }}

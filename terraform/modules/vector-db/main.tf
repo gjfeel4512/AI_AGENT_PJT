@@ -28,6 +28,14 @@ resource "random_password" "agent_app" {
   special = false
 }
 
+# report_reader: 세호님 보고서 Agent가 agent_financial_cache를 읽기 전용(Method B)으로
+# 조회할 때 쓰는 최소권한 롤. agent_app(읽기+쓰기)을 그대로 공유하지 않고 SELECT만 주는
+# 별도 계정 - 이 값도 agent_app과 동일하게 EKS 안의 1회성 psql Job이 롤을 생성한다.
+resource "random_password" "report_reader" {
+  length  = 20
+  special = false
+}
+
 resource "aws_db_subnet_group" "this" {
   name       = "${local.name}-vector-db-subnet-group"
   subnet_ids = var.private_subnet_ids
@@ -88,6 +96,21 @@ resource "aws_secretsmanager_secret_version" "agent_app" {
   secret_string = jsonencode({
     username = "agent_app"
     password = random_password.agent_app.result
+    host     = aws_db_instance.this.address
+    port     = aws_db_instance.this.port
+    dbname   = var.db_name
+  })
+}
+
+resource "aws_secretsmanager_secret" "report_reader" {
+  name = "${local.name}-vector-db-report-reader-credentials"
+}
+
+resource "aws_secretsmanager_secret_version" "report_reader" {
+  secret_id = aws_secretsmanager_secret.report_reader.id
+  secret_string = jsonencode({
+    username = "report_reader"
+    password = random_password.report_reader.result
     host     = aws_db_instance.this.address
     port     = aws_db_instance.this.port
     dbname   = var.db_name

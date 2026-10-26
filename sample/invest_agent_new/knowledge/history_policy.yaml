@@ -1,0 +1,39 @@
+# history 요청 기본값과 지원 한계. 날짜는 한국시간, lookback_days는 거래일 수가 아니다.
+version: 0.1.0
+defaults:
+  lookback_days: 10
+  lookback_minutes: 10
+  max_calls: 80
+  max_rows_to_answer: 300
+  pause_seconds: 0.06
+data_types:
+  price: 주가
+  investor: 투자자(외국인·기관계·개인)
+  foreign_broker: 외국계 증권사·회원사
+  nav: ETF NAV
+  member: 회원사
+  program: 프로그램매매
+  credit: 신용잔고
+series_aliases:
+  일별: day
+  주별: week
+  월별: month
+  년별: year
+  분별: minute
+  minite: minute
+  시간별: hour
+  체결별: time
+unavailable:
+- data_type: member
+  reason: 일반 회원사 API는 spot이다. 역사 시계열 명세가 없어 history로 대체할 수 없다.
+- data_type: nav
+  series: time
+  reason: NAV 비교추이(종목)는 스냅샷이며 시간별 history가 아니다. 분별·일별 NAV를 지정한다.
+notes:
+- 명시한 시작일·종료일·시작시간·종료시간은 보존한다. 생략 시에만 기본값을 사용한다.
+- 종료일 기본값은 calendar.csv의 최근 개장일, 시작일 기본값은 종료일에서 달력상 10일 전이다.
+- 종료시간 기본값은 현재 한국시간, 시작시간 기본값은 종료 일시에서 10분 전(자정 넘김 포함)이다.
+- 날짜·시간 입력이 없는 API는 최신 응답만 받아 실제 응답 일시로 필터한다. 과거 요청 날짜를 응답에 붙이지 않는다.
+- 일/주/월봉에는 장중 시작/종료시각을 적용하지 않는다. 서로 다른 봉의 경계 가격을 추정하지 않는다.
+- 신용잔고는 결제일(stlm_date) 기준으로 조회·필터하며 매매일(deal_date)로 혼동하지 않는다.
+- 투자자 거래대금 단위는 백만원이다. 외국계 회원사와 외국인 투자자는 별개다.

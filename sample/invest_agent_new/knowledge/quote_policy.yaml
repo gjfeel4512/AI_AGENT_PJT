@@ -1,0 +1,142 @@
+version: 0.1.0
+# 현재가를 설명할 때 항상 함께 확보할 항목. 순수 호가·예상체결가 요청에는 추가하지 않는다.
+price_companions: [change, change_rate]
+description: 사용자가 지정한 시세 업무 분류·출력 요구·시간대 안내 규칙. API 거래소 지원은 별도로 검사한다.
+axes:
+  business:
+    quote: 시세조회
+  cardinality:
+    single: 단일 종목
+    multi: 복수 종목
+  product:
+    stock: 주식
+    etf: ETF
+  price_kind:
+    current: 현재가
+    orderbook: 호가
+    expected: 예상체결
+    member: 회원사
+    investor: 투자자
+    nav: NAV
+    components: 구성종목
+  data_kind:
+    spot: 현재 스냅샷
+    history: 과거 시계열
+  series:
+    time: 조회 시점
+    day: 일
+    week: 주
+    month: 월
+    year: 년
+    minute: 분
+  trade_session:
+    regular: 정규장 분류
+    expected: 예상체결 분류
+calendar_flag: opnd_yn
+calendar_explanation: 주식 매매 가능 영업일은 개장일(opnd_yn)로 판단한다. bzdy_yn 은행영업일과 구분하며 둘 다 결과에
+  제공한다.
+field_aliases:
+  change:
+  - 전일대비 등락폭
+  - 전일대비
+  change_rate:
+  - 전일대비 등락률
+  - 등락률
+  price:
+  - 현재가
+  - 현재 가격
+  - 주가
+  open:
+  - 시가
+  - 시작 가격
+  high:
+  - 고가
+  - 최고가
+  low:
+  - 저가
+  - 최저가
+  expected_price:
+  - 예상체결가
+  - 예상 체결가
+  - 예상가격
+  orderbook:
+  - 호가
+  - 호가잔량
+  member_flow:
+  - 회원사
+  - 증권사 매매동향
+  - 거래원
+  volume:
+  - 거래량
+  nav:
+  - NAV
+  - 순자산가치
+sessions:
+- id: previous_close
+  start: 05:00
+  end: 08:00
+  venue: KRX
+  date_rule: previous_open
+  notice: 정규장 개시 전입니다. 전일 종가 기준으로 조회합니다.
+- id: nxt_premarket
+  start: 08:00
+  end: 08:50
+  venue: NXT
+  date_rule: today
+  notice: KRX 장 개시 전이며 NEXTRADE(NXT) 프리마켓 시간입니다.
+- id: opening_auction
+  start: 08:50
+  end: 09:00
+  venue: KRX
+  date_rule: today
+  notice: 장 개시 전 단일가매매 시간입니다. 예상체결가는 실제 체결가격과 구분합니다.
+- id: regular
+  start: 09:00
+  end: '15:20'
+  venue: KRX
+  date_rule: today
+  notice: 정규장 장 중 가격을 조회하는 시간입니다.
+- id: closing_auction
+  start: '15:20'
+  end: '15:30'
+  venue: KRX
+  date_rule: today
+  notice: 장 중이며 장 마감 단일가매매 시간입니다.
+- id: nxt_after_auction
+  start: '15:30'
+  end: '15:40'
+  venue: NXT
+  date_rule: today
+  notice: KRX시장이 마감했으며 NEXTRADE 애프터마켓 장 개시 전 단일가매매 시간입니다.
+- id: nxt_aftermarket
+  start: '15:40'
+  end: '20:00'
+  venue: NXT
+  date_rule: today
+  notice: KRX시장이 마감했으며 NEXTRADE 애프터마켓 시간입니다.
+- id: closed
+  start: '20:00'
+  end: 05:00
+  venue: KRX
+  date_rule: latest_open
+  notice: 모든 시장이 마감한 시간입니다. 조회 거래소의 장 마감 종가 기준을 확인해야 합니다.
+venue_codes:
+  KRX: J
+  NXT: NX
+  INTEGRATED: UN
+headers:
+  authorization:
+    required: true
+    from: auth
+  appkey:
+    required: true
+    from: auth
+  appsecret:
+    required: true
+    from: auth
+  tr_id:
+    required: true
+    from: api.tr_id
+  custtype:
+    required: true
+    const: P

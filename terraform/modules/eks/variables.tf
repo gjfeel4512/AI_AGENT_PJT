@@ -6,10 +6,15 @@ variable "environment" {
   type = string
 }
 
+# 2026-10-22 발견: 1.31은 2025-11-26에 Standard support가 끝나서 그 뒤로 계속
+# Extended support 요금(시간당 $0.50, 하루 $12)이 추가로 붙고 있었음 - Cost Explorer로
+# 확인한 실제 일일 EKS 비용(~$20)의 대부분이 이거였음(기본 컨트롤플레인 $2.4/일은 일부).
+# 1.35는 2027-03-27까지 Standard support라 당분간 이 추가요금 없음.
+# (AWS EKS 버전 수명: Standard 14개월 + Extended 12개월 = 총 26개월, 추가요금은 Extended 기간에만 붙음)
 variable "kubernetes_version" {
   description = "EKS 컨트롤플레인 버전"
   type        = string
-  default     = "1.31"
+  default     = "1.35"
 }
 
 variable "private_subnet_ids" {
