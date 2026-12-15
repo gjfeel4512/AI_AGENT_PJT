@@ -15,7 +15,7 @@ agent/
     dart_financials.py    # 기업명 검색, DART 주요계정 조회 (fnlttSinglAcnt.json, 10개년 조회도 지원)
     ratios.py             # 재무비율 계산 (순수 함수)
     anomaly_ml.py          # 업종 10개년 패널로 IsolationForest 다변량 이상치 탐지
-    tools.py              # Agent가 호출하는 도구 5개 + 스키마
+    tools.py              # Agent가 호출하는 도구 6개 + 스키마
 scripts/
   collect_10yr_history.py  # 파일럿 40개사 10개년 데이터 결측 여부 확인용 1회성 진단 스크립트
 pipeline/
@@ -26,7 +26,8 @@ tests/                    # 네트워크 없이 도는 단위 테스트 (가짜 
 evals/financial_questions.json   # 평가 질문 세트 뼈대 (expected는 실제 값으로 채울 것)
 ```
 
-도구: `search_company`, `get_financial_statements`, `calc_financial_ratio`, `detect_financial_anomaly`, `vector_search`.
+도구: `search_company`, `get_financial_statements`, `calc_financial_ratio`, `detect_financial_anomaly`, `get_financial_indicators`, `vector_search`.
+`get_financial_indicators`는 DART가 자체 계산한 재무지표를 조회한다(교차검증, `calc_financial_ratio`에 없는 지표 확인용).
 `vector_search`는 `document_chunks`(공시 원문 텍스트+임베딩)를 코사인 거리로 검색한다 - 다만 공시
 원문을 다운로드/파싱해서 `content`를 채우는 워커가 아직 없어서 지금은 항상 빈 결과를 돌려준다
 (DB 에러가 아니라 "아직 자료 없음"으로 처리). `pipeline/embed_chunks.py`는 content가 이미 있고
